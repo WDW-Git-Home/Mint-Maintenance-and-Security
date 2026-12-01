@@ -29,3 +29,7 @@ git-key.pub
 
 # Compressed artifacts
 perf-tune.sh.tar.gz
+*.bak*
+*.pre-*
+*.pre-v8*
+backups/
