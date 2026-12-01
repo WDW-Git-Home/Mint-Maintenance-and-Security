@@ -23,8 +23,9 @@
 #   - Built-in README viewer
 #
 # Menu Layout:
-#   1-16:  Setup, Maintenance, Scans, Hardening, Audit, Utilities
-#   17-21: New hardening modules
+#   1-9:    Setup & Info   | 11-19: Maintenance
+#   21-29:  Scans & Integrity | 31-39: Hardening
+#   41-49:  Audit & Status  | 51-59: Utilities
 #   98:    Create Live Recovery Key
 #   99:    Exit (always last, never changes)
 #
@@ -33,7 +34,7 @@
 #   ./maintain-v7.sh --setup      # Run initial setup only
 #
 # GRUB PASSWORD:
-#   Option 17 sets a GRUB bootloader password.
+#   Option 35 sets a GRUB bootloader password.
 #   Username: root
 #   Password: [chosen during setup]
 #   Config: /etc/grub.d/40_custom_grubauth
@@ -121,44 +122,46 @@ show_description() {
 show_menu() {
     clear
     echo -e "${CYAN}==============================================================${NC}"
-    echo -e "${CYAN}        System Maintenance & Security Suite  v7.7             ${NC}"
+    echo -e "${CYAN}        System Maintenance & Security Suite  v8.0             ${NC}"
     echo -e "${CYAN}==============================================================${NC}"
     echo
-    echo -e "${BOLD}SETUP${NC}"
+    echo -e "${BOLD}SETUP & INFO (1-9)${NC}"
     echo -e "  ${GREEN}1)${NC}  Initial Setup & Configuration"
     echo -e "  ${GREEN}2)${NC}  View README (Installation & Config Guide)"
     echo
-    echo -e "${BOLD}MAINTENANCE${NC}"
-    echo -e "  ${GREEN}3)${NC}  System Update & Upgrade"
-    echo -e "  ${GREEN}4)${NC}  System Cleanup"
-    echo -e "  ${GREEN}5)${NC}  Clear Temp Files"
+    echo -e "${BOLD}MAINTENANCE (11-19)${NC}"
+    echo -e "  ${GREEN}11)${NC} System Update & Upgrade (incl. Firmware Check)"
+    echo -e "  ${GREEN}12)${NC} System Cleanup"
+    echo -e "  ${GREEN}13)${NC} Clear Temp Files"
+    echo -e "  ${GREEN}14)${NC} Run All Maintenance"
     echo
-    echo -e "${BOLD}SECURITY SCANS${NC}"
-    echo -e "  ${GREEN}6)${NC}  Antivirus Scan & VirusTotal"     # ENHANCED
-    echo -e "  ${GREEN}7)${NC}  Rootkit Detection"
-    echo -e "  ${GREEN}8)${NC}  File Integrity Check"
-    echo -e "  ${GREEN}22)${NC} Vulnerability Scanner (debsecan)" # NEW
-    echo -e "  ${GREEN}23)${NC} Performance Gear Shift"          # NEW
+    echo -e "${BOLD}SCANS & INTEGRITY (21-29)${NC}"
+    echo -e "  ${GREEN}21)${NC} Antivirus Scan & VirusTotal"
+    echo -e "  ${GREEN}22)${NC} Rootkit Detection"
+    echo -e "  ${GREEN}23)${NC} File Integrity Check (AIDE)"
+    echo -e "  ${GREEN}24)${NC} Vulnerability Scanner (debsecan)"
     echo
-    echo -e "${BOLD}HARDENING${NC}"
-    echo -e "  ${GREEN}9)${NC}  Quick Hardening (Lynis recommendations)"
-    echo -e "  ${GREEN}10)${NC} Password Policy & PAM"
-    echo -e "  ${GREEN}11)${NC} Enable Audit Logging"
-    echo -e "  ${GREEN}17)${NC} GRUB Bootloader Password Protection"
-    echo -e "  ${GREEN}18)${NC} Advanced Sysctl Hardening (VM-Compatible)"
-    echo -e "  ${GREEN}19)${NC} Auditd Rules Configuration"
-    echo -e "  ${GREEN}20)${NC} Process Accounting (sysstat)"
-    echo -e "  ${GREEN}21)${NC} Disable Unused Protocols"
+    echo -e "${BOLD}HARDENING (31-39)${NC}"
+    echo -e "  ${GREEN}31)${NC} Quick Hardening (Lynis recommendations)"
+    echo -e "  ${GREEN}32)${NC} Password Policy & PAM"
+    echo -e "  ${GREEN}33)${NC} Enable Audit Logging"
+    echo -e "  ${GREEN}34)${NC} Advanced Sysctl Hardening (VM-Compatible)"
+    echo -e "  ${GREEN}35)${NC} GRUB Bootloader Password Protection"
+    echo -e "  ${GREEN}36)${NC} Auditd Rules Configuration"
+    echo -e "  ${GREEN}37)${NC} Process Accounting (sysstat)"
+    echo -e "  ${GREEN}38)${NC} Disable Unused Protocols"
+    echo -e "  ${GREEN}39)${NC} Revert Hardening Changes"
     echo
-    echo -e "${BOLD}AUDIT${NC}"
-    echo -e "  ${GREEN}12)${NC} Security Audit (Lynis)"
-    echo -e "  ${GREEN}13)${NC} Fail2Ban Status"
+    echo -e "${BOLD}AUDIT & STATUS (41-49)${NC}"
+    echo -e "  ${GREEN}41)${NC} Security Audit (Lynis)"
+    echo -e "  ${GREEN}42)${NC} Fail2Ban Status"
+    echo -e "  ${GREEN}43)${NC} Tool & State Inventory"
     echo
-    echo -e "${BOLD}UTILITIES${NC}"
-    echo -e "  ${GREEN}14)${NC} Revert Hardening Changes"
-    echo -e "  ${GREEN}15)${NC} Run All Maintenance"
-    echo -e "  ${GREEN}16)${NC} Export Configuration Backup"
+    echo -e "${BOLD}UTILITIES (51-59)${NC}"
+    echo -e "  ${GREEN}51)${NC} Export Configuration Backup"
+    echo -e "  ${GREEN}52)${NC} Performance Gear Shift"
     echo
+    echo -e "  ${GREEN}54)${NC} Quarantine & Clean ClamAV Findings"
     echo -e "${BOLD}RECOVERY${NC}"
     echo -e "  ${GREEN}98)${NC} Create Live Recovery Key (USB)"
     echo
@@ -168,8 +171,9 @@ show_menu() {
     echo -e "${CYAN}==============================================================${NC}"
     echo -e "Logs saved to: ${LOG_DIR}"
     echo -e "${CYAN}==============================================================${NC}"
-    echo -n "Select an option [1-21, 22-23, 98, 99]: "
+    echo -n "Select an option [1-54, 98, 99]: "
 }
+
 # ===============================================================
 # OPTION 1: Initial Setup & Configuration Bootstrap
 # ===============================================================
@@ -213,7 +217,7 @@ do_initial_setup() {
         echo
 
         echo "--- Installing all required packages ---"
-        sudo apt update
+        ( sudo apt update ) || echo "[WARN] apt step failed - continuing with cached lists"
         sudo apt install -y \
             clamav clamav-daemon \
             rkhunter \
@@ -230,7 +234,7 @@ do_initial_setup() {
         sudo mkdir -p /etc/rkhunter.conf.d
         sudo tee "$RKHUNTER_LOCAL" > /dev/null << 'RKCONF'
 # ============================================================
-# rkhunter local overrides — created by maintenance script v7.7
+# rkhunter local overrides — created by maintenance script v8.0
 # ============================================================
 
 # Whitelisted applications (false positive reduction)
@@ -321,7 +325,7 @@ TRCONF
 
         sudo tee /etc/aide/aide.conf > /dev/null << 'AIDECONF'
 # AIDE Configuration — Linux Mint/Ubuntu Desktop
-# Created by maintenance script v7.7
+# Created by maintenance script v8.0
 # AIDE 0.18.x compatible
 
 # Database paths
@@ -372,7 +376,7 @@ AIDECONF
         echo "      Network mounts are excluded to prevent hangs."
         echo
 
-        timeout 600 sudo aide --config /etc/aide/aide.conf --init 2>&1 || {
+        timeout -k 60 3600 sudo aide --config /etc/aide/aide.conf --init 2>&1 || {
             EXIT_CODE=$?
             if [[ $EXIT_CODE -eq 124 ]]; then
                 echo "ERROR: AIDE initialization timed out (600s limit)."
@@ -421,7 +425,7 @@ view_readme() {
     cat << 'README_EOF'
 ===============================================================================
                   MAINTAIN-V7.SH — README FIRST
-                 System Maintenance & Security Suite v7.7
+                 System Maintenance & Security Suite v8.0
 ===============================================================================
 
 ORIGINAL AUTHOR: Dave Wells
@@ -433,23 +437,23 @@ QUICK START:
   ./maintain-v7.sh                  # Interactive menu
 
 REGULAR USE:
-  Weekly: Options 3, 4, 5, 6b, 7a
-  Monthly: Option 12 (Lynis)
-  As needed: Option 8 (AIDE re-init)
+  Weekly: Options 11, 12, 13, 21b, 24a
+  Monthly: Option 41 (Lynis)
+  As needed: Option 23 (AIDE re-init)
 
 HARDENING:
-  Option 9:  Quick Hardening (+10-15 points)
-  Option 10: Password Policy (+2-3 points)
-  Option 11: Audit Logging Enable (+2-3 points)
-  Option 17: GRUB Bootloader Password (+1 point)
-  Option 18: Advanced Sysctl Hardening (+2-3 points)
-  Option 19: Auditd Rules Configuration (+1 point)
-  Option 20: Process Accounting (+1 point)
-  Option 21: Disable Unused Protocols (+1 point)
-  Option 14: Revert all hardening
+  Option 31:  Quick Hardening (+10-15 points)
+  Option 32: Password Policy (+2-3 points)
+  Option 33: Audit Logging Enable (+2-3 points)
+  Option 35: GRUB Bootloader Password (+1 point)
+  Option 34: Advanced Sysctl Hardening (+2-3 points)
+  Option 36: Auditd Rules Configuration (+1 point)
+  Option 37: Process Accounting (+1 point)
+  Option 38: Disable Unused Protocols (+1 point)
+  Option 39: Revert all hardening
 
 GRUB PASSWORD:
-  Option 17 sets a GRUB bootloader password.
+  Option 35 sets a GRUB bootloader password.
   Username: root
   Password: [chosen during setup]
   Config: /etc/grub.d/40_custom_grubauth
@@ -462,7 +466,7 @@ RECOVERY KEY:
   GRUB-PASSWORD-REMINDER.txt included on USB
 
 BACKUP & RESTORE:
-  Option 16: Export Configuration Backup
+  Option 51: Export Configuration Backup
   To restore: tar xzf *.tar.gz && sudo ./restore-configs.sh
 
 CONFIGURATION FILES:
@@ -506,8 +510,8 @@ do_update_upgrade() {
         echo "=== System Update & Upgrade ==="
         echo "Started: $(date)"
         echo
-        sudo apt update
-        sudo apt full-upgrade -y
+        ( sudo apt update ) || echo "[WARN] apt step failed - continuing with cached lists"
+        ( sudo apt full-upgrade -y ) || echo "[WARN] apt step failed - continuing with cached lists"
         sudo apt check
         echo
         echo "Completed: $(date)"
@@ -515,7 +519,109 @@ do_update_upgrade() {
 
     echo -e "${GREEN}Update & Upgrade complete.${NC}"
     echo -e "${GREEN}Log saved to: ${LOG}${NC}"
+    do_firmware_check
     pause_for_review
+}
+    
+    #!/bin/bash
+# ================================================================
+# FIRMWARE CHECK SUB-ROUTINE — call from do_update_upgrade (Option 11)
+# Paste this function block anywhere ABOVE the main menu loop,
+# then add one line at the end of do_update_upgrade:  do_firmware_check
+# ================================================================
+
+do_firmware_check() {
+    echo -e "${CYAN}[INFO]${NC} Checking for available firmware updates..."
+
+    # --- Dependency check: never crash if fwupd is missing ---
+    if ! command -v fwupdmgr >/dev/null 2>&1; then
+        echo -e "${YELLOW}[WARN]${NC} fwupdmgr not installed - skipping firmware check."
+        echo -e "${YELLOW}[INFO]${NC} Install anytime with: sudo apt install fwupd"
+        return 0
+    fi
+
+    # --- Graceful network check (no hang, no crash when offline) ---
+    if ! ping -c 1 -W 3 1.1.1.1 >/dev/null 2>&1; then
+        echo -e "${YELLOW}[WARN]${NC} Network unreachable - skipping LVFS metadata refresh."
+        echo -e "${YELLOW}[INFO]${NC} Checking against locally cached metadata only."
+    else
+        echo -e "${CYAN}[INFO]${NC} Refreshing firmware metadata from LVFS..."
+        if ! sudo fwupdmgr refresh >/dev/null 2>&1; then
+            echo -e "${YELLOW}[WARN]${NC} Metadata refresh failed - continuing with cached metadata."
+        fi
+    fi
+
+    # --- Detect available updates (handles both fwupdmgr output styles) ---
+    local FW_OUT=""
+    FW_OUT="$(fwupdmgr get-updates 2>&1)" || true
+
+    if [ -z "$FW_OUT" ] || echo "$FW_OUT" | grep -qi "No updatable devices" || echo "$FW_OUT" | grep -qi "No upgrades\|No updates available"; then
+        echo -e "${GREEN}[OK]${NC} Firmware is up to date - no updates available."
+        return 0
+    fi
+
+    # --- Show the user what is available ---
+    echo ""
+    echo -e "${CYAN}[INFO]${NC} The following firmware updates are available:"
+    echo "------------------------------------------------------------"
+    echo "$FW_OUT"
+    echo "------------------------------------------------------------"
+    echo ""
+
+    # --- HARD WARNING before anything that can trigger a reboot-flash ---
+    echo -e "${RED}[IMPORTANT]${NC} Firmware updates behave differently from apt updates:"
+    echo -e "         1. Some devices flash IMMEDIATELY and may briefly freeze"
+    echo -e "            the console or desktop during the write."
+    echo -e "         2. Motherboard/BIOS (UEFI) updates STAGE now and FLASH"
+    echo -e "            ON NEXT REBOOT - the system will boot into a firmware"
+    echo -e "            updater screen. DO NOT power off during that screen."
+    echo -e "         3. Close all applications and save your work FIRST."
+    echo -e "         4. Expect the reboot-flashing cycle to take several minutes."
+    echo ""
+    echo -e "${YELLOW}[? ]${NC} Run the firmware update now? Risk: MODERATE."
+    read -r -p "     Proceed with firmware update? (y/N): " FW_ANSWER
+    case "$FW_ANSWER" in
+        [yY]|[yY][eE][sS])
+            echo -e "${CYAN}[INFO]${NC} Running fwupdmgr update (interactive)..."
+            if fwupdmgr update; then
+                echo -e "${GREEN}[OK]${NC} Firmware update completed successfully."
+            else
+                echo -e "${RED}[FAIL]${NC} fwupdmgr update reported an error."
+                echo -e "${YELLOW}[WARN]${NC} Check what was attempted: fwupdmgr get-history"
+                echo -e "${YELLOW}[WARN]${NC} Service log: journalctl -u fwupd"
+            fi
+            echo ""
+            echo -e "${CYAN}[INFO]${NC} If a UEFI/motherboard update was staged, it will"
+            echo -e "         flash during the NEXT REBOOT. Do not interrupt it."
+            ;;
+        *)
+            echo -e "${YELLOW}[WARN]${NC} Firmware update declined - nothing was changed."
+            ;;
+    esac
+    return 0
+
+# ================================================================
+# INTEGRATION (do this yourself, two edits):
+#
+# EDIT 1 - Inside do_update_upgrade(), as the LAST line before the
+#          function ends (after the apt check block), add:
+#
+#              do_firmware_check
+#
+# EDIT 2 - Verify with syntax check before running:
+#
+#              bash -n maintain-v7.sh && echo "SYNTAX OK"
+#
+# WHY THIS DESIGN:
+#   - Returns 0 in every skip path so set -euo pipefail never kills the
+#     script over an optional feature.
+#   - Offline = graceful skip, not a crash (same fix class as the
+#     unreachable-repo bug you already reported).
+#   - fwupdmgr update is intentionally INTERACTIVE: it asks its own
+#     reboot question per-device, so you stay in control.
+#   - No menu changes: Exit stays at 99, firmware rides inside Option 11.
+# ================================================================
+
 }
 
 # ===============================================================
@@ -594,29 +700,29 @@ do_antivirus_submenu() {
         echo -e "${CYAN}           Antivirus Scan & VirusTotal            ${NC}"
         echo -e "${CYAN}==================================================${NC}"
         echo
-        echo -e "  ${GREEN}6a)${NC}  ClamAV Deep Scan (Full System + PUA)"
-        echo -e "  ${GREEN}6b)${NC}  ClamAV Deep Scan (Full System — No PUA)"
-        echo -e "  ${GREEN}6c)${NC}  ClamAV Quick Scan (Home Directory)"
-        echo -e "  ${GREEN}6d)${NC}  Update ClamAV Database Only"
-        echo -e "  ${GREEN}6e)${NC}  Create Scheduled Scan (cron job)"
-        echo -e "  ${GREEN}6f)${NC}  Remove Scheduled Scan (cron job)"
-        echo -e "  ${GREEN}6g)${NC}  Query Flagged Files in VirusTotal"
-        echo -e "  ${GREEN}6h)${NC}  Update VirusTotal API Key"
-        echo -e "  ${GREEN}6i)${NC}  Upload Unknown Files to VirusTotal"
+        echo -e "  ${GREEN}21a)${NC}  ClamAV Deep Scan (Full System + PUA)"
+        echo -e "  ${GREEN}21b)${NC}  ClamAV Deep Scan (Full System — No PUA)"
+        echo -e "  ${GREEN}21c)${NC}  ClamAV Quick Scan (Home Directory)"
+        echo -e "  ${GREEN}21d)${NC}  Update ClamAV Database Only"
+        echo -e "  ${GREEN}21e)${NC}  Create Scheduled Scan (cron job)"
+        echo -e "  ${GREEN}21f)${NC}  Remove Scheduled Scan (cron job)"
+        echo -e "  ${GREEN}21g)${NC}  Query Flagged Files in VirusTotal"
+        echo -e "  ${GREEN}21h)${NC}  Update VirusTotal API Key"
+        echo -e "  ${GREEN}21i)${NC}  Upload Unknown Files to VirusTotal"
         echo -e "  ${GREEN}B)${NC}   Back to main menu"
         echo -e "  ${GREEN}Q)${NC}   Quit script"
         echo
         read -rp "Select option: " choice
         case "$choice" in
-            6a) do_clamav_deep ;;
-            6b) do_clamav_deep_no_pua ;;
-            6c) do_clamav_quick ;;
-            6d) do_clamav_update_db ;;
-            6e) do_cron_create ;;
-            6f) do_cron_remove ;;
-            6g) do_virus_total_query ;;
-            6h) do_vt_update_key ;;
-            6i) do_virus_total_upload ;;
+            21a) do_clamav_deep ;;
+            21b) do_clamav_deep_no_pua ;;
+            21c) do_clamav_quick ;;
+            21d) do_clamav_update_db ;;
+            21e) do_cron_create ;;
+            21f) do_cron_remove ;;
+            21g) do_virus_total_query ;;
+            21h) do_vt_update_key ;;
+            21i) do_virus_total_upload ;;
             [Bb]) return 1 ;;
             [Qq]) exit 0 ;;
             *)
@@ -669,6 +775,7 @@ do_clamav_deep() {
         --exclude-dir="^/lost+found" \
         /
 
+    sudo chown "$(id -un):$(id -gn)" "$LOG"
     echo -e "${GREEN}✓ Deep scan complete. Log saved to: ${LOG}${NC}"
     pause_for_review
 }
@@ -715,6 +822,7 @@ do_clamav_deep_no_pua() {
         --exclude-dir="^/lost+found" \
         /
 
+    sudo chown "$(id -un):$(id -gn)" "$LOG"
     echo -e "${GREEN}✓ Deep scan complete. Log saved to: ${LOG}${NC}"
     pause_for_review
 }
@@ -841,7 +949,7 @@ do_cron_create() {
     local CLAM_LOG="/var/log/clamav/scheduled-scan.log"
 
     sudo tee "$CRON_FILE" > /dev/null << CRON_EOF
-# ClamAV scheduled scan — created by maintain-v7.sh (Option 6e)
+# ClamAV scheduled scan — created by maintain-v7.sh (Option 21e)
 # Schedule: $CRON_EXPR
 # Scope: $SCAN_PATH
 $CRON_EXPR root /usr/bin/clamscan -r $PUA_FLAG \\
@@ -922,7 +1030,7 @@ do_virus_total_query() {
 
     if [[ -z "$LATEST_LOG" ]]; then
         echo -e "${RED}No ClamAV scan logs found.${NC}"
-        echo "Run a scan first (Option 6a, 6b, or 6c)."
+        echo "Run a scan first (Option 21a, 21b, or 21c)."
         pause_for_review
         return
     fi
@@ -1019,7 +1127,7 @@ do_virus_total_query() {
 
     if [[ "$NOT_IN_VT" -gt 0 ]]; then
         echo -e "${YELLOW}$NOT_IN_VT file(s) not in VT database.${NC}"
-        echo "To upload them, run Option 6i."
+        echo "To upload them, run Option 21i."
     fi
 
     pause_for_review
@@ -1335,17 +1443,17 @@ do_rootkit_submenu() {
     echo -e "${CYAN}           Rootkit Detection Options              ${NC}"
     echo -e "${CYAN}==================================================${NC}"
     echo
-    echo -e "  ${GREEN}7a)${NC}  Rootkit Hunter — Scan Only"
-    echo -e "  ${GREEN}7b)${NC}  Rootkit Hunter — Update Baseline + Scan"
-    echo -e "  ${GREEN}7c)${NC}  Chkrootkit Scan"
+    echo -e "  ${GREEN}22a)${NC}  Rootkit Hunter — Scan Only"
+    echo -e "  ${GREEN}22b)${NC}  Rootkit Hunter — Update Baseline + Scan"
+    echo -e "  ${GREEN}22c)${NC}  Chkrootkit Scan"
     echo -e "  ${GREEN}B)${NC}   Back to main menu"
     echo -e "  ${GREEN}Q)${NC}   Quit script"
     echo
     read -rp "Select option: " choice
     case "$choice" in
-        7a|A|a) do_rkhunter_scan ;;
-        7b|B|b) do_rkhunter_update_scan ;;
-        7c|C|c) do_chkrootkit ;;
+        22a|a)  do_rkhunter_scan ;;
+        22b)    do_rkhunter_update_scan ;;
+        22c|c)  do_chkrootkit ;;
         B|b)    return 1 ;;
         Q|q)    exit 0 ;;
         *)
@@ -1473,7 +1581,8 @@ PERMS = p+i+n+u+g
 /lib NORMAL
 /lib64 NORMAL
 /boot LIGHT
-/home PERMS
+# NOTE: /home intentionally NOT baselined — too much churn (1.2T).
+#       AIDE owns system-land; ClamAV covers home content.
 !/var/log
 !/run
 !/tmp
@@ -1499,20 +1608,20 @@ EOF
     AIDE_DB=""
     AIDE_NEW=""
 
-    if [[ -f "/var/lib/aide/aide.db" && -s "/var/lib/aide/aide.db" ]]; then
+    if sudo test -f "/var/lib/aide/aide.db" && sudo test -s "/var/lib/aide/aide.db"; then
         AIDE_DB="/var/lib/aide/aide.db"
         echo -e "${GREEN}Existing database found: ${AIDE_DB}${NC}"
-    elif [[ -f "/var/lib/aide/aide.db" ]]; then
+    elif sudo test -f "/var/lib/aide/aide.db"; then
         echo -e "${YELLOW}Database exists but is empty (0 bytes).${NC}"
     fi
 
-    if [[ -f "/var/lib/aide/aide.db.new" && -s "/var/lib/aide/aide.db.new" ]]; then
+    if sudo test -f "/var/lib/aide/aide.db.new" && sudo test -s "/var/lib/aide/aide.db.new"; then
         AIDE_NEW="/var/lib/aide/aide.db.new"
-        NEW_SIZE=$(ls -lh "$AIDE_NEW" | awk '{print $5}')
+        NEW_SIZE=$(sudo ls -lh "$AIDE_NEW" | awk '{print $5}')
         echo -e "${CYAN}Pending database found: ${AIDE_NEW} (${NEW_SIZE})${NC}"
 
         # Copy .new to .db if database is missing or empty
-        if [[ -z "$AIDE_DB" ]] || [[ "$(stat -c%s "/var/lib/aide/aide.db" 2>/dev/null || echo 0)" -eq 0 ]]; then
+        if [[ -z "$AIDE_DB" ]] || [[ "$(sudo stat -c%s "/var/lib/aide/aide.db" 2>/dev/null || echo 0)" -eq 0 ]]; then
             sudo cp "$AIDE_NEW" "${AIDE_NEW%.new}"
             AIDE_DB="/var/lib/aide/aide.db"
             echo -e "${GREEN}Installed pending database to: ${AIDE_DB}${NC}"
@@ -1522,7 +1631,7 @@ EOF
     # Also check for .gz variants
     if [[ -z "$AIDE_DB" ]]; then
         for candidate in "/var/lib/aide/aide.db.gz" "/var/lib/aide/aide.db.new.gz"; do
-            if [[ -f "$candidate" && -s "$candidate" ]]; then
+            if sudo test -f "$candidate" && sudo test -s "$candidate"; then
                 AIDE_DB="$candidate"
                 echo -e "${GREEN}Database found: ${AIDE_DB}${NC}"
                 break
@@ -1539,7 +1648,7 @@ EOF
         {
             echo "=== AIDE Database Initialization ==="
             echo "Started: $(date)"
-            timeout 600 sudo aide --config "$AIDE_CONF" --init 2>&1 || true
+            timeout -k 60 3600 sudo aide --config "$AIDE_CONF" --init 2>&1 || true
             echo
             echo "Completed: $(date)"
         } 2>&1 | tee "$LOG"
@@ -1556,24 +1665,27 @@ EOF
 
         if [[ -z "$AIDE_DB" ]]; then
             echo -e "${RED}ERROR: No database created after init.${NC}"
-            echo -e "${YELLOW}AIDE may still be running. Check back later and re-run Option 8.${NC}"
+            echo -e "${YELLOW}AIDE may still be running. Check back later and re-run Option 23.${NC}"
         fi
         return
     fi
 
     echo -e "${YELLOW}Checking file integrity against baseline...${NC}\n"
 
+        AIDE_RC=0
     {
         echo "=== AIDE Integrity Check ==="
         echo "Started: $(date)"
-        timeout 300 sudo aide --config "$AIDE_CONF" --check 2>&1 || true
+        timeout -k 60 3600 sudo aide --config "$AIDE_CONF" --check 2>&1 || AIDE_RC=$?
         echo
         echo "Completed: $(date)"
-    } 2>&1 | tee "$LOG"
+        echo "AIDE_EXIT_CODE: $AIDE_RC"
+    } >> "$LOG" 2>&1
+    tail -3 "$LOG"
 
-    CHANGES=$(grep -c "changed:" "$LOG" 2>/dev/null || echo 0)
-    ADDED=$(grep -c "added:" "$LOG" 2>/dev/null || echo 0)
-    REMOVED=$(grep -c "removed:" "$LOG" 2>/dev/null || echo 0)
+    CHANGES=$(grep -c "changed:" "$LOG" 2>/dev/null || true); CHANGES=${CHANGES:-0}
+    ADDED=$(grep -c "added:" "$LOG" 2>/dev/null || true); ADDED=${ADDED:-0}
+    REMOVED=$(grep -c "removed:" "$LOG" 2>/dev/null || true); REMOVED=${REMOVED:-0}
     TOTAL=$((CHANGES + ADDED + REMOVED))
 
     if [[ $TOTAL -gt 0 ]]; then
@@ -1584,7 +1696,7 @@ EOF
         if [[ "$update_confirm" =~ ^[Yy]$ ]]; then
             sudo aide --config "$AIDE_CONF" --update 2>&1
             for new_db in "/var/lib/aide/aide.db.new" "/var/lib/aide/aide.db.new.gz"; do
-                if [[ -f "$new_db" && -s "$new_db" ]]; then
+                if sudo test -f "$new_db" && sudo test -s "$new_db"; then
                     TARGET="${new_db%.new}"
                     sudo cp "$new_db" "$TARGET"
                     echo -e "${GREEN}Database updated to: ${TARGET}${NC}"
@@ -1593,7 +1705,12 @@ EOF
             done
         fi
     else
-        echo -e "\n${GREEN}No changes detected. System matches baseline.${NC}"
+        if [[ "${AIDE_RC:-1}" -ne 0 ]]; then
+            echo -e "\n${RED}CHECK INCOMPLETE — aide exited ${AIDE_RC} before finishing.${NC}"
+            echo "Zero findings in a partial scan proves nothing. Re-run Option 23 later."
+        else
+            echo -e "\n${GREEN}No changes detected. System matches baseline.${NC}"
+        fi
     fi
     pause_for_review
 }
@@ -1609,7 +1726,7 @@ do_quick_hardening() {
         "Applies: helper packages, umask 027, 5 sysctl rules, CUPS perms, legal banner" \
         "~15 minutes" \
         "Low — all changes reversible" \
-        "Yes — use Option 14" \
+        "Yes — use Option 39 (Revert Hardening)" \
     || return
 
     echo -e "\n${YELLOW}Logging to: ${LOG}${NC}\n"
@@ -1650,7 +1767,7 @@ do_password_policy() {
         "Applies: password aging (90 days max), minimum 12-char passwords" \
         "~2 minutes" \
         "Low — affects new password creation only" \
-        "Yes — use Option 14" \
+        "Yes — use Option 39 (Revert Hardening)" \
     || return
 
     echo -e "\n${YELLOW}Logging to: ${LOG}${NC}\n"
@@ -1690,7 +1807,7 @@ do_enable_auditd() {
         "Installs and enables auditd for forensic logging" \
         "~1 minute" \
         "Low — runs silently" \
-        "Yes — use Option 14" \
+        "Yes — use Option 39 (Revert Hardening)" \
     || return
 
     echo -e "\n${YELLOW}Logging to: ${LOG}${NC}\n"
@@ -1785,7 +1902,7 @@ do_fail2ban() {
 }
 
 # ===============================================================
-# OPTION 14: Revert Hardening Changes (Expanded for v7.7)
+# OPTION 14: Revert Hardening Changes (Expanded for v8.0)
 # ===============================================================
 do_revert_hardening() {
     local LOG="${LOG_DIR}/hardening-revert-$(timestamp).log"
@@ -1913,7 +2030,7 @@ do_all_maintenance() {
         echo "=== All Maintenance Run ==="
         echo "Started: $(date)"
         echo
-        sudo apt update && sudo apt full-upgrade -y && sudo apt check
+        ( sudo apt update && sudo apt full-upgrade -y && sudo apt check ) || echo "[WARN] apt step failed - continuing with cached lists"
         sudo apt autoclean && sudo apt autoremove --purge -y && sudo apt clean
         sudo journalctl --vacuum-time=3d
         sudo tmpreaper --all --protect '/tmp/.X*' --protect '/tmp/.mount_*' 24h /tmp 2>/dev/null
@@ -1943,7 +2060,7 @@ do_export_configs() {
     local TAR_FILE="${SCRIPT_DIR}/config-backup-${BACKUP_DATE}.tar.gz"
 
     echo -e "\n${CYAN}======================================================${NC}"
-    echo -e "${CYAN}    Export Configuration Backup (v7.7)                 ${NC}"
+    echo -e "${CYAN}    Export Configuration Backup (v8.0)                 ${NC}"
     echo -e "${CYAN}======================================================${NC}"
     echo
     echo -e "${BLUE}Output:${NC} ${TAR_FILE}"
@@ -2015,7 +2132,7 @@ do_export_configs() {
 
         echo "  [CREATED]  README-first.txt"
         cat > "${EXPORT_DIR}/README-first.txt" << 'READMEME'
-MAINTAIN-V7.SH — QUICK REFERENCE v7.7
+MAINTAIN-V7.SH — QUICK REFERENCE v8.0
 ======================================
 Author: Dave Wells, July 2026
 
@@ -2024,20 +2141,20 @@ QUICK START:
   ./maintain-v7.sh                  # Interactive menu
 
 REGULAR USE:
-  Weekly: Options 3, 4, 5, 6b, 7a
-  Monthly: Option 12 (Lynis)
+  Weekly: Options 11, 12, 13, 21b, 24a
+  Monthly: Option 41 (Lynis)
 
 HARDENING:
   Options 9-11: Basic hardening
   Options 17-21: Advanced hardening
-  Option 14: Revert all hardening
+  Option 39: Revert all hardening
 
 GRUB:
   Username: root | Password: [your chosen password]
   Recovery: Boot from USB Recovery Key (Option 98)
 
 BACKUP:
-  Option 16: Export configs
+  Option 51: Export configs
   Restore: tar xzf *.tar.gz && sudo ./restore-configs.sh
 READMEME
         ((FOUND_COUNT++))
@@ -2063,7 +2180,7 @@ RESTORE_EOF
         {
             echo "=== Configuration Backup Manifest ==="
             echo "Created: $(date)"
-            echo "Script: maintain-v7.sh (v7.7)"
+            echo "Script: maintain-v7.sh (v8.0)"
             echo "Hostname: $(hostname)"
             echo "Files found: $FOUND_COUNT"
             echo "Files missing: $MISSING_COUNT"
@@ -2151,7 +2268,7 @@ EOF
         echo "- Boot into recovery mode"
         echo "- Change boot order in GRUB${NC}"
         echo
-        echo "To remove this password, run Option 14 (Revert Hardening)."
+        echo "To remove this password, run Option 39 (Revert Hardening)."
         echo "Or use the Live Recovery Key (Option 98) if locked out.${NC}"
         echo
         echo "${YELLOW}Recommendation: Create a Recovery Key (Option 98) now.${NC}"
@@ -2175,7 +2292,7 @@ do_sysctl_advanced() {
         "anti-spoofing. Forwarding=1 maintains VM internet connectivity." \
         "~2 minutes" \
         "Low — all changes reversible and non-breaking" \
-        "Yes — use Option 14 to revert" \
+        "Yes — use Option 39 (Revert Hardening) to revert" \
     || return
 
     echo -e "\n${YELLOW}Logging to: ${LOG}${NC}\n"
@@ -2187,9 +2304,9 @@ do_sysctl_advanced() {
 
         echo "--- Writing sysctl configuration ---"
         sudo tee /etc/sysctl.d/99-lumo-advanced-hardening.conf > /dev/null << 'EOF'
-# Advanced sysctl hardening — created by maintain-v7.sh (Option 18)
+# Advanced sysctl hardening — created by maintain-v7.sh (Option 34)
 # VM-Compatible: forwarding=1 for virtualization host support
-# Complements 99-desktop-hardening.conf (Option 9)
+# Complements 99-desktop-hardening.conf (Option 31)
 
 # Filesystem protections
 fs.protected_fifos=2
@@ -2218,7 +2335,7 @@ EOF
     } 2>&1 | tee "$LOG"
 
     echo -e "${GREEN}Advanced sysctl hardening applied.${NC}"
-# ... continuation from Option 18 ...
+# ... continuation from Option 34 ...
     echo -e "${GREEN}Advanced sysctl hardening applied. Expected score gain: +2-3 points${NC}"
     pause_for_review
 }
@@ -2252,7 +2369,7 @@ do_auditd_rules() {
 
         echo "--- Creating audit rules ---"
         sudo tee /etc/audit/rules.d/hardening.rules > /dev/null << 'EOF'
-# Audit rules — created by maintain-v7.sh (Option 19)
+# Audit rules — created by maintain-v7.sh (Option 36)
 -D
 -b 8192
 -f 1
@@ -2358,7 +2475,7 @@ do_disable_protocols() {
         sudo tee /etc/modprobe.d/disable-unused.conf > /dev/null << 'EOF'
 # Disable rare/unneeded network protocols
 # Reduces attack surface without impacting normal desktop use
-# Created by maintain-v7.sh (Option 21)
+# Created by maintain-v7.sh (Option 38 — protocol disabling)
 
 install dccp /bin/true
 install sctp /bin/true
@@ -2388,21 +2505,21 @@ do_vuln_scanner_menu() {
         echo -e "${CYAN}        Vulnerability Scanner (debsecan)            ${NC}"
         echo -e "${CYAN}==================================================${NC}"
         echo
-        echo -e "  ${GREEN}22a)${NC}  Full Vulnerability Scan"
-        echo -e "  ${GREEN}22b)${NC}  Show Only High/Critical CVEs"
-        echo -e "  ${GREEN}22c)${NC}  List Packages with Security Updates"
-        echo -e "  ${GREEN}22d)${NC}  Generate Vulnerability Report"
-        echo -e "  ${GREEN}22e)${NC}  Install/Update debsecan"
+        echo -e "  ${GREEN}24a)${NC}  Full Vulnerability Scan"
+        echo -e "  ${GREEN}24b)${NC}  Show Only High/Critical CVEs"
+        echo -e "  ${GREEN}24c)${NC}  List Packages with Security Updates"
+        echo -e "  ${GREEN}24d)${NC}  Generate Vulnerability Report"
+        echo -e "  ${GREEN}24e)${NC}  Install/Update debsecan"
         echo -e "  ${GREEN}B)${NC}   Back to main menu"
         echo -e "  ${GREEN}Q)${NC}   Quit script"
         echo
         read -rp "Select option: " choice
         case "$choice" in
-            22a) do_debsecan_full ;;
-            22b) do_debsecan_high ;;
-            22c) do_debsecan_updates ;;
-            22d) do_debsecan_report ;;
-            22e) do_debsecan_install ;;
+            24a) do_debsecan_full ;;
+            24b) do_debsecan_high ;;
+            24c) do_debsecan_updates ;;
+            24d) do_debsecan_report ;;
+            24e) do_debsecan_install ;;
             [Bb]) return 1 ;;
             [Qq]) exit 0 ;;
             *)
@@ -2414,7 +2531,7 @@ do_vuln_scanner_menu() {
 }
 
 # -------------------------------------------------------------------
-# 22a: Full Vulnerability Scan
+# 24a: Full Vulnerability Scan
 # -------------------------------------------------------------------
 do_debsecan_full() {
     local LOG="${LOG_DIR}/vuln-scan-full-$(timestamp).log"
@@ -2478,24 +2595,25 @@ do_debsecan_full() {
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
 
-    local SEC_COUNT
-    SEC_COUNT=$(grep -ci 'security' "$LOG" 2>/dev/null || true)
-    local TOTAL_UPGRADE
+    # Count ACTUAL upgradable package lines, not the word "security" in our own headers
+    local SEC_COUNT TOTAL_UPGRADE
     TOTAL_UPGRADE=$(apt list --upgradable 2>/dev/null | grep -c '/' || true)
+    SEC_COUNT=$(apt-get -s dist-upgrade 2>/dev/null | grep -c '^Inst' || true)
+    SEC_COUNT=${SEC_COUNT:-0}
 
     echo
     echo -e "${CYAN}=== Scan Summary ===${NC}"
-    echo "  Security-related updates:   $SEC_COUNT"
+    echo "  Package updates pending (sim. install): $SEC_COUNT"
     echo "  Total upgradable packages:  $TOTAL_UPGRADE"
     echo "  Full log:                   $LOG"
     echo
-    echo -e "${YELLOW}Use 22b to filter for high/critical only.${NC}"
+    echo -e "${YELLOW}Use 24b to filter for high/critical only.${NC}"
 
     pause_for_review
 }
 
 # -------------------------------------------------------------------
-# 22b: Show Only High/Critical CVEs
+# 24b: Show Only High/Critical CVEs
 # -------------------------------------------------------------------
 do_debsecan_high() {
     local LOG="${LOG_DIR}/vuln-scan-high-$(timestamp).log"
@@ -2570,7 +2688,7 @@ do_debsecan_high() {
 
     if [[ "$HIGH_COUNT" -gt 0 ]]; then
         echo -e "${RED}⚠  $HIGH_COUNT security findings detected.${NC}"
-        echo -e "${YELLOW}Run Option 3 (System Update) to patch affected packages.${NC}"
+        echo -e "${YELLOW}Run Option 11 (System Update) to patch affected packages.${NC}"
     else
         echo -e "${GREEN}✓ No high/critical vulnerabilities found.${NC}"
     fi
@@ -2579,7 +2697,7 @@ do_debsecan_high() {
 }
 
 # -------------------------------------------------------------------
-# 22c: List Packages with Security Updates
+# 24c: List Packages with Security Updates
 # -------------------------------------------------------------------
 do_debsecan_updates() {
     local LOG="${LOG_DIR}/vuln-updates-$(timestamp).log"
@@ -2614,22 +2732,20 @@ do_debsecan_updates() {
         echo "  PACKAGE COUNTS"
         echo "============================================"
         local SEC_COUNT ALL_COUNT
-        SEC_COUNT=$(apt list --upgradable 2>/dev/null | grep -ic security || true)
-        [[ -z "$SEC_COUNT" ]] && SEC_COUNT=0
+        SEC_COUNT=$(apt-get -s dist-upgrade 2>/dev/null | grep -c '^Inst' || true)
         ALL_COUNT=$(apt list --upgradable 2>/dev/null | grep -c '/' || true)
-        [[ -z "$SEC_COUNT" ]] && SEC_COUNT=0
-        [[ -z "$ALL_COUNT" ]] && ALL_COUNT=0
-        echo "Security updates: $SEC_COUNT"
-        echo "Total updates:    $ALL_COUNT"
+        SEC_COUNT=${SEC_COUNT:-0}
+        ALL_COUNT=${ALL_COUNT:-0}
+        echo "Packages with updates: $SEC_COUNT"
+        echo "Total upgradable:      $ALL_COUNT"
         echo
 
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
 
     local SEC_COUNT
-    local SEC_COUNT
-    SEC_COUNT=$(apt list --upgradable 2>/dev/null | grep -ic security || true)
-    [[ -z "$SEC_COUNT" ]] && SEC_COUNT=0
+    SEC_COUNT=$(apt-get -s dist-upgrade 2>/dev/null | grep -c '^Inst' || true)
+    SEC_COUNT=${SEC_COUNT:-0}
 
     echo
     echo -e "${CYAN}=== Summary ===${NC}"
@@ -2638,7 +2754,7 @@ do_debsecan_updates() {
     echo
 
     if [[ "$SEC_COUNT" -gt 0 ]]; then
-        echo -e "${YELLOW}Run Option 3 (System Update) to install security patches.${NC}"
+        echo -e "${YELLOW}Run Option 11 (System Update) to install security patches.${NC}"
     else
         echo -e "${GREEN}✓ No security updates pending.${NC}"
     fi
@@ -2658,12 +2774,10 @@ do_debsecan_report() {
     PKG_COUNT=$(dpkg -l | grep -c '^ii' || true)
 
     local SEC_COUNT ALL_COUNT
-    SEC_COUNT=$(apt list --upgradable 2>/dev/null | grep -ic security || true)
+    SEC_COUNT=$(apt-get -s dist-upgrade 2>/dev/null | grep -c '^Inst' || true)
     ALL_COUNT=$(apt list --upgradable 2>/dev/null | grep -c '/' || true)
-
-    # Handle empty results
-    [[ -z "$SEC_COUNT" ]] && SEC_COUNT=0
-    [[ -z "$ALL_COUNT" ]] && ALL_COUNT=0
+    SEC_COUNT=${SEC_COUNT:-0}
+    ALL_COUNT=${ALL_COUNT:-0}
 
     {
         echo "============================================"
@@ -2681,7 +2795,7 @@ do_debsecan_report() {
         echo "============================================"
         echo "  EXECUTIVE SUMMARY"
         echo "============================================"
-        echo "Security updates pending:  $SEC_COUNT"
+        echo "Package updates pending (sim. install): $SEC_COUNT"
         echo "Total updates pending:    $ALL_COUNT"
         echo
 
@@ -2714,29 +2828,29 @@ do_debsecan_report() {
         echo "============================================"
         echo
 
-        local SEC_PKGS
-        SEC_PKGS=$(apt list --upgradable 2>/dev/null | grep -i security | cut -d/ -f1 | tr '\n' ' ')
-        if [[ -n "$SEC_PKGS" ]]; then
-            for pkg in $SEC_PKGS; do
-                echo "--- $pkg ---"
-                apt changelog "$pkg" 2>/dev/null | grep -iE 'CVE-|security|urgency' | head -10
-                echo
-            done
+        # Mint ships security fixes via noble-updates; grepping apt list for
+        # 'security' is structurally blind here. Use debsecan when present.
+        if command -v debsecan &>/dev/null; then
+            debsecan --suite "$SUITE" 2>/dev/null | grep -v 'NOT-FOR-US\|(undetermined)' | head -20
+            local OPEN_CVES
+            OPEN_CVES=$(debsecan --suite "$SUITE" 2>/dev/null | grep -vc 'NOT-FOR-US\|(undetermined)' || true)
+            OPEN_CVES=${OPEN_CVES:-0}
+            [[ "$OPEN_CVES" -eq 0 ]] && echo "(debsecan: no open CVEs against installed packages)"
         else
-            echo "(no security advisories found)"
+            echo "(debsecan not installed - run Option 24e to enable CVE-level detail)"
         fi
 
         echo
         echo "============================================"
         echo "  RECOMMENDATIONS"
         echo "============================================"
-        echo "1. Run Option 3 (System Update) to install available patches"
+        echo "1. Run Option 11 (System Update) to install available patches"
         echo "2. Review security updates above for affected packages"
         echo "3. For remote vulnerabilities, verify firewall configuration"
         echo "4. Re-run this scan after updates to verify remediation"
-        echo "5. Schedule regular scans (Option 6e for ClamAV, 22a for CVEs)"
+        echo "5. Schedule regular scans (Option 6e for ClamAV, 24a for CVEs)"
         echo
-        echo "Report generated by maintain-v7.sh (Option 22d)"
+        echo "Report generated by maintain-v7.sh (Option 24d)"
         echo "============================================"
     } > "$REPORT" 2>&1
 
@@ -2750,7 +2864,7 @@ do_debsecan_report() {
     pause_for_review
 }
 # -------------------------------------------------------------------
-# 22e: Install/Update debsecan (now: install prerequisites)
+# 24e: Install/Update debsecan (now: install prerequisites)
 # -------------------------------------------------------------------
 do_debsecan_install() {
     echo -e "\n${YELLOW}--- Install/Update Prerequisites ---${NC}\n"
@@ -2775,7 +2889,7 @@ do_debsecan_install() {
 
     if [[ "$NEED_INSTALL" -eq 1 ]]; then
         echo -e "${YELLOW}Installing ubuntu-advantage-tools...${NC}"
-        sudo apt update -qq
+        ( sudo apt update -qq ) || echo "[WARN] apt step failed - continuing with cached lists"
         sudo apt install -y ubuntu-advantage-tools
     else
         echo -e "${GREEN}✓ All required packages already installed.${NC}"
@@ -2873,6 +2987,218 @@ do_perf_tune_wrapper() {
     echo -e "${GREEN}Returned from perf-tune.sh.${NC}"
     pause_for_review
 }
+#!/bin/bash
+# ================================================================
+# OPTION 54: Quarantine & Clean ClamAV Findings
+# Parses any ClamAV scan log produced by this suite (Options 21a-c
+# or Run All), builds a categorized delete list, quarantines files
+# (mv, not rm) to ./quarantine/<timestamp>/, and leaves a manifest
+# for review. Dry-run by default.
+#
+# INTEGRATION (v8.0 menu):
+#   1. Paste this function block above the main menu loop.
+#   2. Dispatcher:   54) do_quarantine_clean ;;
+#   3. Menu row:     echo -e "  ${GREEN}54)${NC} Quarantine & Clean ClamAV Findings"
+#      Prompt line:  [1-54, 98, 99]
+#   4. bash -n maintain-v7.sh && echo "SYNTAX OK"
+# ================================================================
+
+# ============================================================
+# Option 43: Tool Inventory — dump name/version/status of every
+#            tool used by the maintainer (NEW v8.0)
+# ============================================================
+do_tool_inventory() {
+    local logfile
+    logfile="${HOME}/Documents/Maintain-v7/logs/tool-inventory-$(date +%Y%m%d-%H%M%S).log"
+    mkdir -p "${HOME}/Documents/Maintain-v7/logs"
+
+    echo ""
+    echo -e "${GRN:-}=== Tool Inventory Audit (v8.0) ===${NC}"
+    echo -e "Logging to: $logfile"
+    echo ""
+
+    {
+        printf "%-18s %-40s %s\n" "TOOL" "VERSION" "STATUS"
+        printf "%-18s %-40s %s\n" "----" "-------" "------"
+
+        local tool vcmd path ver
+        while IFS='|' read -r tool vcmd; do
+            [ -z "$tool" ] && continue
+            path=$(command -v "$tool" 2>/dev/null) || true
+            if [ -n "$path" ]; then
+                ver=$($vcmd 2>/dev/null | head -1) || true
+                [ -z "$ver" ] && ver="(version unavailable)"
+                printf "%-18s %-40s %s\n" "$tool" "${ver:0:40}" "OK"
+            else
+                printf "%-18s %-40s %s\n" "$tool" "-" "MISSING"
+            fi
+        done <<'TOOLEOF'
+clamscan|clamscan --version
+freshclam|freshclam --version
+aide|aide --version
+lynis|lynis --version
+rkhunter|rkhunter --version
+fail2ban-client|fail2ban-client version
+auditd|auditd -v
+auditctl|auditctl -v
+debsecan|debsecan --version
+ufw|ufw --version
+fwupdmgr|fwupdmgr --version
+jq|jq --version
+ip|ip -V
+sysctl|sysctl --version
+rsync|rsync --version
+grep|grep --version
+sed|sed --version
+awk|awk --version
+TOOLEOF
+    } | tee "$logfile"
+
+    echo ""
+    echo -e "${GRN:-}Inventory complete. Log saved:${NC} $logfile"
+    echo ""
+    read -rp "Press Enter to return to the menu..."
+}
+do_quarantine_clean() {
+    local QTS="$(date +%Y%m%d-%H%M%S)"
+    local QDIR="${SCRIPT_DIR}/quarantine/${QTS}"
+    local CANDIDATES="/tmp/clam_hits_${QTS}.txt"
+    local MAIL_HITS="/tmp/clam_mailhits_${QTS}.txt"
+
+    echo -e "\n${CYAN}--- Quarantine & Clean: ClamAV Findings ---${NC}\n"
+
+    # ---- 1. Find the newest ClamAV log this suite produced ----
+    local LOG=""
+    for f in \
+        "$(ls -t "${LOG_DIR}"/clamav-*.log 2>/dev/null | head -1)" \
+        "$(ls -t "${LOG_DIR}"/clamav-quick-scan*.log 2>/dev/null | head -1)"; do
+        [ -n "$f" ] && { LOG="$f"; break; }
+    done
+    # Fall back to Run All / scheduled scan logs
+    if [ -z "$LOG" ] && [ -f /var/log/clamav/scheduled-scan.log ]; then
+        LOG="/var/log/clamav/scheduled-scan.log"
+    fi
+
+    if [ -z "$LOG" ]; then
+        echo -e "${RED}No ClamAV scan logs found in ${LOG_DIR}.${NC}"
+        echo "Run a scan first (Option 21a, 21b, or 21c, or Run All)."
+        pause_for_review
+        return 0
+    fi
+
+    echo -e "${CYAN}[INFO]${NC} Using log: ${LOG}"
+
+    # ---- 2. Parse FOUND lines into candidate list ----
+    # Format: "<path>: <SIG> FOUND"
+    grep ': .* FOUND$' "$LOG" 2>/dev/null \
+        | sed 's/^\(.*\): [^:]* FOUND$/\1/' \
+        | sort -u > "$CANDIDATES" || true
+
+    local TOTAL
+    TOTAL=$(wc -l < "$CANDIDATES")
+
+    if [ "$TOTAL" -eq 0 ]; then
+        echo -e "${GREEN}[OK]${NC} No 'FOUND' entries in that log — nothing to clean."
+        rm -f "$CANDIDATES"
+        pause_for_review
+        return 0
+    fi
+
+    # ---- 3. Split: Evolution mail cache hits vs. everything else ----
+    # Mail-cache hits are whole email messages inside Evolution's
+    # internal store. Deleting one removes that message. We route
+    # them separately so you can trash those messages in Evolution
+    # itself (or via mbox-cleaner) instead of carving the cache.
+    grep '/\.cache/evolution/mail/' "$CANDIDATES" > "$MAIL_HITS" || true
+    grep -v '/\.cache/evolution/mail/' "$CANDIDATES" > "${CANDIDATES}.rest" || true
+    mv "${CANDIDATES}.rest" "$CANDIDATES"
+
+    local FILE_COUNT=$(wc -l < "$CANDIDATES")
+    local MAIL_COUNT=$(wc -l < "$MAIL_HITS" 2>/dev/null || echo 0)
+
+    echo ""
+    echo -e "${BOLD}Findings breakdown:${NC}"
+    echo "  Removable file hits:   $FILE_COUNT"
+    echo "  Evolution mail hits:   $MAIL_COUNT  (skipped — handle in Evolution/mbox-cleaner)"
+    echo ""
+
+    if [ "$FILE_COUNT" -eq 0 ]; then
+        echo -e "${YELLOW}[WARN]${NC} All hits were Evolution mail messages. Nothing to quarantine."
+        echo "Open Evolution, search the sender domains, and delete from Trash properly."
+        rm -f "$CANDIDATES" "$MAIL_HITS"
+        pause_for_review
+        return 0
+    fi
+
+    # ---- 4. Show the list ----
+    echo -e "${BOLD}Files to be quarantined:${NC}"
+    echo "------------------------------------------------------------"
+    nl -ba "$CANDIDATES" | head -60
+    [ "$FILE_COUNT" -gt 60 ] && echo "  ... and $(( FILE_COUNT - 60 )) more"
+    echo "------------------------------------------------------------"
+    echo ""
+
+    # ---- 5. Dry-run / confirm / execution ----
+    echo -e "${YELLOW}[? ]${NC} This MOVES the files above to:"
+    echo "        ${QDIR}"
+    echo "     Nothing is deleted until you review and purge that folder."
+    echo -n "Proceed with quarantine? (y/N): "
+    read -r ANSWER
+    case "$ANSWER" in
+        [yY]|[yY][eE][sS]) ;;
+        *) echo -e "${YELLOW}[WARN]${NC} Aborted — nothing touched."; return 0 ;;
+    esac
+
+    mkdir -p "${QDIR}/files"
+    local MOVED=0 MISSED=0
+    local QLOG="${QDIR}/manifest.txt"
+
+    {
+        echo "=== ClamAV Quarantine Manifest ==="
+        echo "Source log:  $LOG"
+        echo "Quarantined: $(date)"
+        echo ""
+        while IFS= read -r f; do
+            if [ -f "$f" ]; then
+                # Preserve the hit signature alongside the file
+                SIG=$(grep -F ": " "$LOG" | grep -F "$f" | head -1 | sed 's/^[^:]*: //;s/ FOUND$//')
+                SAFE=$(echo "$f" | tr '/' '_' | sed 's/^_//')
+                mv "$f" "${QDIR}/files/${SAFE}" && {
+                    echo "MOVED: $f"
+                    echo "  sig: ${SIG:-unknown}"
+                    MOVED=$((MOVED+1))
+                }
+            else
+                echo "MISSING: $f"
+                MISSED=$((MISSED+1))
+            fi
+        done < "$CANDIDATES"
+        echo ""
+        echo "Moved: $MOVED   Already-gone: $MISSED"
+    } > "$QLOG" 2>&1
+
+    echo ""
+    echo -e "${GREEN}[OK]${NC} Quarantined ${MOVED} file(s) to ${QDIR}/files/"
+    echo -e "${GREEN}[OK]${NC} Manifest: ${QDIR}/manifest.txt"
+    echo ""
+    echo -e "${CYAN}[INFO]${NC} Review, then purge with:"
+    echo "        rm -rf ${QDIR}"
+    echo "  Or restore any file by moving it back per the manifest."
+    echo ""
+    if [ "$MAIL_COUNT" -gt 0 ]; then
+        echo -e "${YELLOW}[INFO]${NC} ${MAIL_COUNT} Evolution mail hit(s) were skipped."
+        echo "        Sender domains flagged:"
+        grep -oE '(Display URL[^,]*|morganstanley|chase|capitalone|monster|sears)' \
+            "$LOG" | sort -u | head -8 || true
+        echo "        Delete those messages from within Evolution (Trash already, mostly)."
+    fi
+    # Housekeeping for /tmp scratch files
+    rm -f "$MAIL_HITS"
+
+    pause_for_review
+    return 0
+}
+
 # ===============================================================
 # OPTION 98: Create Live Recovery Key (USB)
 # ===============================================================
@@ -3040,6 +3366,12 @@ pause_for_review() {
     read -r
 }
 
+# ===============================================================
+# Main Loop (v8.0 decade numbering)
+# ===============================================================
+# ===============================================================
+# Main Loop (v8.0 decade numbering)
+# ===============================================================
 while true; do
     show_menu
     read -r choice
@@ -3047,27 +3379,29 @@ while true; do
     case "$choice" in
         1)  do_initial_setup ;;
         2)  view_readme ;;
-        3)  do_update_upgrade ;;      # FIXED: now pauses
-        4)  do_cleanup ;;             # FIXED: now pauses
-        5)  do_clear_temp ;;          # FIXED: now pauses
-        6)  do_antivirus_submenu || continue ;;  # ENHANCED
-        7)  do_rootkit_submenu || continue ;;
-        8)  do_aide ;;
-        9)  do_quick_hardening || continue ;;
-        10) do_password_policy || continue ;;
-        11) do_enable_auditd || continue ;;
-        12) do_lynis || continue ;;
-        13) do_fail2ban || continue ;;
-        14) do_revert_hardening || continue ;;
-        15) do_all_maintenance || continue ;;
-        16) do_export_configs || continue ;;
-        17) do_grub_password || continue ;;
-        18) do_sysctl_advanced || continue ;;
-        19) do_auditd_rules || continue ;;
-        20) do_process_accounting || continue ;;
-        21) do_disable_protocols || continue ;;
-        22) do_vuln_scanner_menu || continue ;;   # NEW
-        23) do_perf_tune_wrapper || continue ;;   # NEW
+        11) do_update_upgrade ;;          # was 3 — includes firmware check
+        12) do_cleanup ;;                 # was 4
+        13) do_clear_temp ;;              # was 5
+        14) do_all_maintenance ;;         # was 15
+        21) do_antivirus_submenu || continue ;;   # was 6
+        22) do_rootkit_submenu || continue ;;     # was 7
+        23) do_aide ;;                    # was 8
+        24) do_vuln_scanner_menu || continue ;;   # was 22
+        31) do_quick_hardening || continue ;;     # was 9
+        32) do_password_policy || continue ;;     # was 10
+        33) do_enable_auditd || continue ;;       # was 11
+        34) do_sysctl_advanced || continue ;;     # was 18
+        35) do_grub_password || continue ;;       # was 17
+        36) do_auditd_rules || continue ;;        # was 19
+        37) do_process_accounting || continue ;;  # was 20
+        38) do_disable_protocols || continue ;;   # was 21
+        39) do_revert_hardening || continue ;;    # was 14
+        41) do_lynis || continue ;;               # was 12
+        42) do_fail2ban || continue ;;            # was 13
+        43) do_tool_inventory ;;          # NEW v8.0 — see Option 43 note below
+        51) do_export_configs || continue ;;      # was 16
+        52) do_perf_tune_wrapper || continue ;;   # was 23
+        54) do_quarantine_clean ;;
         98) do_create_recovery_key ;;
         99) do_exit ;;
         "")
@@ -3082,4 +3416,3 @@ while true; do
             ;;
     esac
 done
-}
