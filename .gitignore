@@ -33,3 +33,6 @@ perf-tune.sh.tar.gz
 *.pre-*
 *.pre-v8*
 backups/
+
+# Quarantine — holds real malware samples and machine paths
+quarantine/
