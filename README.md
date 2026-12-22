@@ -1,4 +1,4 @@
-# maintain-v7.sh v7.7 — System Maintenance & Security Suite
+# maintain-v7.sh v8.0 — System Maintenance & Security Suite
 
 **Author:** Dave Wells  
 **Launch Date:** July 2026  
@@ -21,91 +21,103 @@
 
 | Frequency  | Actions                                              | Menu Options    |
 |------------|------------------------------------------------------|-----------------|
-| Weekly     | Update, cleanup, temp clear, ClamAV No-PUA, rkhunter | 3, 4, 5, 6b, 7a |
-| Monthly    | Full security audit, AIDE check                     | 12, 8           |
-| Quarterly  | Vulnerability scan, config export backup             | 22a, 16         |
-| As needed  | Hardening changes, recovery key creation              | 9-21, 98        |
+| Weekly     | Update, cleanup, temp clear, ClamAV No-PUA, rkhunter | 11, 12, 13, 21b, 22a |
+| Monthly    | Full security audit, AIDE check                     | 41, 23          |
+| Quarterly  | Vulnerability scan, config export backup             | 24a, 51         |
+| As needed  | Hardening changes, recovery key creation              | 31-39, 98       |
 
 ---
 
 ## Menu Layout Overview
 
-### SETUP
+### SETUP (1-9)
 
-| Option | Description                                                                                                      |
-|--------|------------------------------------------------------------------------------------------------------------------|
-| 1      | Initial Setup & Configuration Bootstrap (clamav, rkhunter, chkrootkit, aide, lynis, fail2ban, tmpreaper)          |
-| 2      | View README (Installation & Config Guide)                                                                         |
+| Option | Description                                                              |
+|--------|--------------------------------------------------------------------------|
+| 1      | Initial Setup & Configuration Bootstrap (clamav, rkhunter, chkrootkit, aide, lynis, fail2ban, tmpreaper) |
+| 2      | View README (Installation & Config Guide)                                 |
 
-### MAINTENANCE
+### MAINTENANCE (11-19)
 
-| Option | Description                                                                |
-|--------|----------------------------------------------------------------------------|
-| 3      | System Update & Upgrade (`apt full-upgrade`)                               |
-| 4      | System Cleanup (`apt autoclean`, `autoremove`, journal vacuum)             |
-| 5      | Clear Temp Files (protects FUSE mounts like Joplin AppImage)               |
+| Option | Description                                                              |
+|--------|--------------------------------------------------------------------------|
+| 11     | System Update & Upgrade (`apt full-upgrade`, includes firmware check)   |
+| 12     | System Cleanup (`apt autoclean`, `autoremove`, journal vacuum)           |
+| 13     | Clear Temp Files (protects FUSE mounts like Joplin AppImage)             |
+| 14     | Run All Maintenance (weekly automation)                                  |
 
-### SECURITY SCANS
+### SCANS & INTEGRITY (21-29)
 
 | Option | Description                                      |
 |--------|--------------------------------------------------|
-| 6      | Antivirus Scan & VirusTotal (submenu: 6a-6i)     |
-| 7      | Rootkit Detection (submenu: 7a-7c)               |
-| 8      | File Integrity Check (AIDE)                      |
-| 22     | Vulnerability Scanner (`apt-check`)              |
-| 23     | Performance Gear Shift (launches `perf-tune.sh`) |
+| 21     | Antivirus Scan & VirusTotal (submenu: 21a-21i)   |
+| 22     | Rootkit Detection (submenu: 22a-22c)             |
+| 23     | File Integrity Check (AIDE)                      |
+| 24     | Vulnerability Scanner (debsecan, submenu: 24a-24e) |
 
-#### Antivirus Submenu (Option 6)
+#### Antivirus Submenu (Option 21)
 
 | Option | Description                                                                |
 |--------|----------------------------------------------------------------------------|
-| 6a     | ClamAV Deep Scan (Full System + PUA)                                       |
-| 6b     | ClamAV Deep Scan (Full System — No PUA) — **Recommended for regular use**  |
-| 6c     | ClamAV Quick Scan (Home Directory)                                         |
-| 6d     | Update ClamAV Database Only                                                |
-| 6e     | Create Scheduled Scan (cron job)                                           |
-| 6f     | Remove Scheduled Scan (cron job)                                           |
-| 6g     | Query Flagged Files in VirusTotal (hash lookup only)                      |
-| 6h     | Update VirusTotal API Key                                                  |
-| 6i     | Upload Unknown Files to VirusTotal (4/day free tier limit)                |
+| 21a    | ClamAV Deep Scan (Full System + PUA)                                       |
+| 21b    | ClamAV Deep Scan (Full System - No PUA) - **Recommended for regular use**   |
+| 21c    | ClamAV Quick Scan (Home Directory)                                         |
+| 21d    | Update ClamAV Database Only                                                |
+| 21e    | Create Scheduled Scan (cron job)                                           |
+| 21f    | Remove Scheduled Scan (cron job)                                           |
+| 21g    | Query Flagged Files in VirusTotal (hash lookup only)                      |
+| 21h    | Update VirusTotal API Key                                                  |
+| 21i    | Upload Unknown Files to VirusTotal (4/day free tier limit)                |
 
-#### Rootkit Detection Submenu (Option 7)
+#### Rootkit Detection Submenu (Option 22)
 
 | Option | Description                              |
 |--------|------------------------------------------|
-| 7a     | Rootkit Hunter — Scan Only               |
-| 7b     | Rootkit Hunter — Update Baseline + Scan  |
-| 7c     | Chkrootkit Scan                          |
+| 22a    | Rootkit Hunter - Scan Only               |
+| 22b    | Rootkit Hunter - Update Baseline + Scan  |
+| 22c    | Chkrootkit Scan                          |
 
-### HARDENING
+#### Vulnerability Scanner Submenu (Option 24)
+
+| Option | Description                                |
+|--------|--------------------------------------------|
+| 24a    | Full Vulnerability Scan                    |
+| 24b    | Show Only High/Critical CVEs               |
+| 24c    | List Packages with Security Updates        |
+| 24d    | Generate Vulnerability Report              |
+| 24e    | Install/Update debsecan                    |
+
+### HARDENING (31-39)
 
 | Option | Description                                          | Score Gain  |
 |--------|------------------------------------------------------|-------------|
-| 9      | Quick Hardening (Lynis recommendations)               | +10-15 pts  |
-| 10     | Password Policy & PAM                                 | +2-3 pts    |
-| 11     | Enable Audit Logging (auditd)                         | +2-3 pts    |
-| 17     | GRUB Bootloader Password Protection                   | +1 pt       |
-| 18     | Advanced Sysctl Hardening (VM-Compatible)             | +2-3 pts    |
-| 19     | Auditd Rules Configuration                            | +1 pt       |
-| 20     | Process Accounting (sysstat)                          | +1 pt       |
-| 21     | Disable Unused Protocols (dccp, sctp, rds, tipc)     | +1 pt       |
+| 31     | Quick Hardening (Lynis recommendations)               | +10-15 pts  |
+| 32     | Password Policy & PAM                                 | +2-3 pts    |
+| 33     | Enable Audit Logging (auditd)                         | +2-3 pts    |
+| 34     | Advanced Sysctl Hardening (VM-Compatible)             | +2-3 pts    |
+| 35     | GRUB Bootloader Password Protection                   | +1 pt       |
+| 36     | Auditd Rules Configuration                            | +1 pt       |
+| 37     | Process Accounting (sysstat)                          | +1 pt       |
+| 38     | Disable Unused Protocols (dccp, sctp, rds, tipc)      | +1 pt       |
+| 39     | Revert All Hardening Changes                          | —           |
 
 **Total Potential Hardening:** +21-27 points
 
-### AUDIT
+### AUDIT & STATUS (41-49)
 
 | Option | Description                                    |
 |--------|------------------------------------------------|
-| 12     | Security Audit (Lynis with score extraction)   |
-| 13     | Fail2Ban Status                                |
+| 41     | Security Audit (Lynis with score extraction)   |
+| 42     | Fail2Ban Status                                |
+| 43     | Tool & State Inventory                         |
 
-### UTILITIES
+### UTILITIES (51-59)
 
 | Option | Description                               |
 |--------|-------------------------------------------|
-| 14     | Revert All Hardening Changes              |
-| 15     | Run All Maintenance (weekly automation)   |
-| 16     | Export Configuration Backup (tarball)     |
+| 51     | Export Configuration Backup (tarball)     |
+| 52     | Performance Gear Shift (`perf-tune.sh`)   |
+| 54     | Quarantine & Clean ClamAV Findings        |
 
 ### RECOVERY
 
@@ -156,7 +168,7 @@
 
 ## GRUB Password Protection
 
-Option 17 sets a GRUB bootloader password.
+Option 35 sets a GRUB bootloader password.
 
 | Item     | Value                                                                  |
 |----------|------------------------------------------------------------------------|
@@ -190,11 +202,11 @@ Creates a bootable USB recovery drive containing:
 
 ## Backup & Restore
 
-### Backup (Option 16)
+### Backup (Option 51)
 
 ```bash
 # Creates tarball in script directory
-./maintain-v7.sh  # select Option 16
+./maintain-v7.sh  # select Option 51
 # Output: config-backup-YYYYMMDD-HHMMSS.tar.gz
 ```
 
@@ -232,7 +244,7 @@ logs/
 |----------------------|-----------------------------------------------------------------------|
 | AIDE Initialization  | First-run baseline may take 3-10 minutes                               |
 | VirusTotal Free Tier | 4 file submissions/day, ~4 queries/minute, 15s delay enforced         |
-| GRUB Password        | Cannot be removed without Option 14 or USB Recovery Key               |
+| GRUB Password        | Cannot be removed without Option 39 or USB Recovery Key               |
 | AIDE Exclusions      | `/tmp/.mount_*`, `/var/log`, `/run`, `/dev`, `/proc`, `/sys`, `/mnt`, `/media` |
 
 ---
