@@ -62,6 +62,24 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 # -------------------------------------------------------------------
+# Terminal Window Size
+# Width matters most here — action logs pack a lot of info per line,
+# so we widen as well as lengthen. Silently skipped when not
+# supported (tmux, screen, piped output, dumb terminals).
+# -------------------------------------------------------------------
+TERM_ROWS=40
+TERM_COLS=130
+
+resize_terminal() {
+    [[ -t 1 ]] || return 0                                 # real terminals only
+    [[ -n "${TMUX:-}" || -n "${STY:-}" ]] && return 0      # don't fight tmux/screen
+    [[ -z "${TERM:-}" || "${TERM}" == "dumb" ]] && return 0
+    printf '\e[8;%d;%dt' "$TERM_ROWS" "$TERM_COLS"
+}
+
+resize_terminal
+
+# -------------------------------------------------------------------
 # Paths
 # -------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -74,10 +92,14 @@ timestamp() {
 
 # -------------------------------------------------------------------
 # Early exit for --setup flag
+# NOTE: Removed premature call to do_initial_setup(). Bash reads the
+# file top-down; this block ran before the function was defined, so
+# --setup died with "command not found". Flag is handled in main()
+# after all functions are loaded.
 # -------------------------------------------------------------------
+RUN_SETUP_ONLY=false
 if [[ "${1:-}" == "--setup" ]]; then
-    do_initial_setup
-    exit 0
+    RUN_SETUP_ONLY=true
 fi
 
 # -------------------------------------------------------------------
@@ -107,7 +129,7 @@ show_description() {
     echo -e "  ${GREEN}[B]${NC}ack to main menu"
     echo -e "  ${GREEN}[Q]${NC}uit script"
     echo
-    read -rp "Select option: " response
+    read -rp "Select option: " response || exit 0
     case "$response" in
         [Cc]) return 0 ;;
         [Bb]) return 1 ;;
@@ -201,7 +223,7 @@ do_initial_setup() {
     echo -e "  ${GREEN}[B]${NC}ack (no action taken)"
     echo -e "  ${GREEN}[Q]${NC}uit script"
     echo
-    read -rp "Select option: " response
+    read -rp "Select option: " response || exit 0
     case "$response" in
         [Cc]) ;;
         [Bb]) return ;;
@@ -274,7 +296,7 @@ RKCONF
         sudo rkhunter --update || true
         echo
         echo "--- rkhunter --propupd (initial baseline) ---"
-        sudo rkhunter --propupd
+        sudo rkhunter --propupd || true
         echo -e "\n-> rkhunter baseline initialized\n"
 
         echo "--- Configuring Fail2Ban ---"
@@ -494,7 +516,7 @@ Built with care by Dave Wells, July 2026
 ===============================================================================
 README_EOF
     echo -n "Press Enter to return to menu..."
-    read -r
+    read -r || exit 0
 }
 
 # ===============================================================
@@ -546,8 +568,15 @@ do_firmware_check() {
         echo -e "${YELLOW}[INFO]${NC} Checking against locally cached metadata only."
     else
         echo -e "${CYAN}[INFO]${NC} Refreshing firmware metadata from LVFS..."
-        if ! sudo fwupdmgr refresh >/dev/null 2>&1; then
+        local FW_REFRESH_OUT
+        FW_REFRESH_OUT="$(sudo fwupdmgr refresh 2>&1)" || true
+        if echo "$FW_REFRESH_OUT" | grep -qi "up to date"; then
+            # fwupd exits nonzero when metadata is <24h old and it skips the
+            # download by design — that is a healthy skip, not a failure.
+            echo -e "${CYAN}[INFO]${NC} Metadata already fresh (<24h) - refresh skipped by fwupd."
+        elif [ -n "$FW_REFRESH_OUT" ] && ! echo "$FW_REFRESH_OUT" | grep -qi "Successfully\|downloaded"; then
             echo -e "${YELLOW}[WARN]${NC} Metadata refresh failed - continuing with cached metadata."
+            { echo "$FW_REFRESH_OUT" | head -2; } || true
         fi
     fi
 
@@ -579,7 +608,7 @@ do_firmware_check() {
     echo -e "         4. Expect the reboot-flashing cycle to take several minutes."
     echo ""
     echo -e "${YELLOW}[? ]${NC} Run the firmware update now? Risk: MODERATE."
-    read -r -p "     Proceed with firmware update? (y/N): " FW_ANSWER
+    read -r -p "     Proceed with firmware update? (y/N): " FW_ANSWER || exit 0
     case "$FW_ANSWER" in
         [yY]|[yY][eE][sS])
             echo -e "${CYAN}[INFO]${NC} Running fwupdmgr update (interactive)..."
@@ -637,10 +666,10 @@ do_cleanup() {
         echo "=== System Cleanup ==="
         echo "Started: $(date)"
         echo
-        sudo apt autoclean
-        sudo apt autoremove --purge -y
-        sudo apt clean
-        sudo journalctl --vacuum-time=3d
+        sudo apt autoclean || true
+        sudo apt autoremove --purge -y || true
+        sudo apt clean || true
+        sudo journalctl --vacuum-time=3d || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
@@ -671,15 +700,15 @@ do_clear_temp() {
         find /tmp -maxdepth 1 -type d -mtime +7 \
             ! -name ".X*" \
             ! -name ".mount_*" \
-            -exec rm -rf {} + 2>/dev/null
+            -exec rm -rf {} + 2>/dev/null || true
 
         find /tmp -maxdepth 1 -type f -mtime +7 \
             ! -name "*.sock" \
             ! -name ".X*" \
-            -delete 2>/dev/null
+            -delete 2>/dev/null || true
 
         # Clear thumbnail cache
-        rm -rf ~/.cache/thumbnails/* 2>/dev/null
+        rm -rf ~/.cache/thumbnails/* 2>/dev/null || true
 
         echo
         echo "Completed: $(date)"
@@ -712,7 +741,7 @@ do_antivirus_submenu() {
         echo -e "  ${GREEN}B)${NC}   Back to main menu"
         echo -e "  ${GREEN}Q)${NC}   Quit script"
         echo
-        read -rp "Select option: " choice
+        read -rp "Select option: " choice || exit 0
         case "$choice" in
             21a) do_clamav_deep ;;
             21b) do_clamav_deep_no_pua ;;
@@ -727,7 +756,7 @@ do_antivirus_submenu() {
             [Qq]) exit 0 ;;
             *)
                 echo -e "${RED}Invalid option. Press Enter to try again.${NC}"
-                read -r
+                read -r || exit 0
                 ;;
         esac
     done
@@ -742,7 +771,7 @@ do_clamav_deep() {
     echo -e "\n${YELLOW}--- Starting ClamAV Deep Scan (Full System + PUA) ---${NC}"
     echo -e "${RED}WARNING: This will take a LONG time.${NC}"
     echo -n "Continue? [y/N]: "
-    read -r confirm
+    read -r confirm || exit 0
     [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Deep scan cancelled."; pause_for_review; return; }
 
     if ! command -v clamscan &>/dev/null; then
@@ -773,9 +802,9 @@ do_clamav_deep() {
         --exclude-dir="^/mnt" \
         --exclude-dir="^/media" \
         --exclude-dir="^/lost+found" \
-        /
+        / || true
 
-    sudo chown "$(id -un):$(id -gn)" "$LOG"
+    sudo chown "$(id -un):$(id -gn)" "$LOG" 2>/dev/null || true
     echo -e "${GREEN}✓ Deep scan complete. Log saved to: ${LOG}${NC}"
     pause_for_review
 }
@@ -790,7 +819,7 @@ do_clamav_deep_no_pua() {
     echo -e "${YELLOW}RECOMMENDED for regular scans.${NC}"
     echo -e "${RED}WARNING: This will take a LONG time.${NC}"
     echo -n "Continue? [y/N]: "
-    read -r confirm
+    read -r confirm || exit 0
     [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Deep scan cancelled."; pause_for_review; return; }
 
     if ! command -v clamscan &>/dev/null; then
@@ -820,9 +849,9 @@ do_clamav_deep_no_pua() {
         --exclude-dir="^/mnt" \
         --exclude-dir="^/media" \
         --exclude-dir="^/lost+found" \
-        /
+        / || true
 
-    sudo chown "$(id -un):$(id -gn)" "$LOG"
+    sudo chown "$(id -un):$(id -gn)" "$LOG" 2>/dev/null || true
     echo -e "${GREEN}✓ Deep scan complete. Log saved to: ${LOG}${NC}"
     pause_for_review
 }
@@ -849,7 +878,7 @@ do_clamav_quick() {
         --detect-pua=yes \
         -i \
         --log="$LOG" \
-        "$HOME"
+        "$HOME" || true
 
     echo -e "${GREEN}✓ Quick scan complete. Log saved to: ${LOG}${NC}"
     pause_for_review
@@ -902,7 +931,7 @@ do_cron_create() {
         cat "$CRON_FILE"
         echo "---"
         echo -n "Overwrite? [y/N]: "
-        read -r overwrite
+        read -r overwrite || exit 0
         [[ "$overwrite" =~ ^[Yy]$ ]] || { echo "Aborted."; pause_for_review; return; }
     fi
 
@@ -911,13 +940,13 @@ do_cron_create() {
     echo "  2. Weekly (Sunday at 2:00 AM)"
     echo "  3. Custom (enter cron expression)"
     echo -n "Choice [1-3]: "
-    read -r sched
+    read -r sched || exit 0
     case "$sched" in
         1) CRON_EXPR="0 2 * * *" ;;
         2) CRON_EXPR="0 2 * * 0" ;;
         3)
             echo -n "Enter cron expression (e.g., '0 3 * * 1-5'): "
-            read -r CRON_EXPR
+            read -r CRON_EXPR || exit 0
             [[ -z "$CRON_EXPR" ]] && { echo "No expression entered. Aborted."; pause_for_review; return; }
             ;;
         *) echo "Invalid choice. Aborted."; pause_for_review; return ;;
@@ -928,7 +957,7 @@ do_cron_create() {
     echo "  1. Home directory only ($HOME)"
     echo "  2. Full system (/)"
     echo -n "Choice [1-2]: "
-    read -r scope
+    read -r scope || exit 0
     case "$scope" in
         1) SCAN_PATH="$HOME" ;;
         2) SCAN_PATH="/" ;;
@@ -940,7 +969,7 @@ do_cron_create() {
     echo "  1. No PUA (recommended for regular scans)"
     echo "  2. With PUA detection"
     echo -n "Choice [1-2]: "
-    read -r pua_type
+    read -r pua_type || exit 0
     case "$pua_type" in
         2) PUA_FLAG="--detect-pua=yes" ;;
         *) PUA_FLAG="" ;;
@@ -986,9 +1015,9 @@ do_cron_remove() {
         cat "$CRON_FILE"
         echo "---"
         echo -n "Remove this cron job? [y/N]: "
-        read -r confirm
+        read -r confirm || exit 0
         if [[ "$confirm" =~ ^[Yy]$ ]]; then
-            sudo rm -f "$CRON_FILE"
+            sudo rm -f "$CRON_FILE" 2>/dev/null || true
             echo -e "${GREEN}✓ Cron job removed: $CRON_FILE${NC}"
         else
             echo "Aborted."
@@ -1024,7 +1053,7 @@ do_virus_total_query() {
     # Find latest ClamAV scan log
     local LATEST_LOG=""
     for logdir in "/var/log/clamav" "$LOG_DIR"; do
-        LATEST_LOG=$(ls -t "$logdir"/clamav-*.log 2>/dev/null | head -1)
+        LATEST_LOG=$(ls -t "$logdir"/clamav-*.log 2>/dev/null | head -1 || true)
         [[ -n "$LATEST_LOG" ]] && break
     done
 
@@ -1144,7 +1173,7 @@ do_vt_update_key() {
     if [[ -f "$VT_CONFIG_FILE" ]]; then
         echo "Current key file: $VT_CONFIG_FILE"
         echo -n "Re-enter API Key? [y/N]: "
-        read -r confirm
+        read -r confirm || exit 0
         [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Aborted."; pause_for_review; return; }
         rm -f "$VT_CONFIG_FILE"
     fi
@@ -1185,13 +1214,13 @@ do_virus_total_upload() {
     echo -e "${YELLOW}Free tier: 4 file submissions per day (public uploads)${NC}"
     echo
     echo -n "Type 'UPLOAD' to confirm: "
-    read -r CONFIRM
+    read -r CONFIRM || exit 0
     [[ "$CONFIRM" == "UPLOAD" ]] || { echo "Aborted."; pause_for_review; return; }
 
     # Find latest ClamAV scan log
     local LATEST_LOG=""
     for logdir in "/var/log/clamav" "$LOG_DIR"; do
-        LATEST_LOG=$(ls -t "$logdir"/clamav-*.log 2>/dev/null | head -1)
+        LATEST_LOG=$(ls -t "$logdir"/clamav-*.log 2>/dev/null | head -1 || true)
         [[ -n "$LATEST_LOG" ]] && break
     done
 
@@ -1400,7 +1429,7 @@ get_vt_api_key() {
     echo "VirusTotal API Key not found or invalid."
     echo "Get your free key at: https://www.virustotal.com/gui/my-apikey"
     echo -n "Enter API Key (or 'q' to cancel): "
-    read -r VT_API_KEY
+    read -r VT_API_KEY || exit 0
 
     if [[ "$VT_API_KEY" == "q" || -z "$VT_API_KEY" ]]; then
         echo "Aborted."
@@ -1449,7 +1478,7 @@ do_rootkit_submenu() {
     echo -e "  ${GREEN}B)${NC}   Back to main menu"
     echo -e "  ${GREEN}Q)${NC}   Quit script"
     echo
-    read -rp "Select option: " choice
+    read -rp "Select option: " choice || exit 0
     case "$choice" in
         22a|a)  do_rkhunter_scan ;;
         22b)    do_rkhunter_update_scan ;;
@@ -1458,7 +1487,7 @@ do_rootkit_submenu() {
         Q|q)    exit 0 ;;
         *)
             echo -e "${RED}Invalid option. Press Enter to try again.${NC}"
-            read
+            read || exit 0
             do_rootkit_submenu
             ;;
     esac
@@ -1482,7 +1511,7 @@ do_rkhunter_scan() {
         echo "Started: $(date)"
         echo
         sudo rkhunter --update || true
-        sudo rkhunter --checkall --sk --logfile "$LOG" --report-warnings-only --pkgmgr dpkg
+        sudo rkhunter --checkall --sk --logfile "$LOG" --report-warnings-only --pkgmgr dpkg || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
@@ -1498,7 +1527,7 @@ do_rkhunter_update_scan() {
     echo -e "\n${YELLOW}--- Starting Rootkit Hunter (Update Baseline + Scan) ---${NC}"
     echo -e "${RED}WARNING: Resets rkhunter's file baseline.${NC}"
     echo -n "Are you sure your system is clean? Continue? [y/N]: "
-    read confirm
+    read confirm || exit 0
     [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Cancelled."; return; }
 
     if ! command -v rkhunter &>/dev/null; then
@@ -1511,8 +1540,8 @@ do_rkhunter_update_scan() {
         echo "Started: $(date)"
         echo
         sudo rkhunter --update || true
-        sudo rkhunter --propupd
-        sudo rkhunter --checkall --sk --logfile "$LOG" --report-warnings-only --pkgmgr dpkg
+        sudo rkhunter --propupd || true
+        sudo rkhunter --checkall --sk --logfile "$LOG" --report-warnings-only --pkgmgr dpkg || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
@@ -1537,7 +1566,7 @@ do_chkrootkit() {
         echo "=== chkrootkit Scan ==="
         echo "Started: $(date)"
         echo
-        sudo chkrootkit 2>&1 | grep -v "RTNETLINK"
+        { sudo chkrootkit 2>&1 | grep -v "RTNETLINK"; } || true
         echo
         echo "Completed: $(date)"
     } | tee "$LOG"
@@ -1642,7 +1671,7 @@ EOF
     if [[ -z "$AIDE_DB" ]]; then
         echo -e "${RED}No AIDE database found. First run.${NC}"
         echo -n "Initialize new database now? [y/N]: "
-        read init_confirm
+        read init_confirm || exit 0
         [[ "$init_confirm" =~ ^[Yy]$ ]] || { echo "AIDE initialization cancelled."; return; }
 
         {
@@ -1692,9 +1721,9 @@ EOF
         echo -e "\n${YELLOW}Changes detected:${NC}"
         echo "  Changed: $CHANGES | Added: $ADDED | Removed: $REMOVED"
         echo -n "Update database now? [y/N]: "
-        read update_confirm
+        read update_confirm || exit 0
         if [[ "$update_confirm" =~ ^[Yy]$ ]]; then
-            sudo aide --config "$AIDE_CONF" --update 2>&1
+            sudo aide --config "$AIDE_CONF" --update 2>&1 || true
             for new_db in "/var/lib/aide/aide.db.new" "/var/lib/aide/aide.db.new.gz"; do
                 if sudo test -f "$new_db" && sudo test -s "$new_db"; then
                     TARGET="${new_db%.new}"
@@ -1845,7 +1874,7 @@ do_lynis() {
         echo "=== Lynis Security Audit ==="
         echo "Started: $(date)"
         echo
-        sudo lynis audit system
+        sudo lynis audit system || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
@@ -1880,7 +1909,7 @@ do_fail2ban() {
     if ! command -v fail2ban-client &>/dev/null; then
         echo -e "${YELLOW}Fail2Ban is not installed.${NC}"
         echo -n "Install now? [y/N]: "
-        read install_confirm
+        read install_confirm || exit 0
         [[ "$install_confirm" =~ ^[Yy]$ ]] || { echo "Cancelled."; return; }
         sudo apt install -y fail2ban
         sudo systemctl enable fail2ban
@@ -1921,7 +1950,7 @@ do_revert_hardening() {
     echo -e "${YELLOW}If you haven't created one yet, consider running Option 98 first.${NC}\n"
 
     echo -n "Continue with in-system revert? [y/N]: "
-    read revert_confirm
+    read revert_confirm || exit 0
     [[ "$revert_confirm" =~ ^[Yy]$ ]] || { echo "Revert cancelled."; return; }
 
     echo -e "\n${YELLOW}Logging to: ${LOG}${NC}\n"
@@ -2016,7 +2045,7 @@ do_all_maintenance() {
     echo -e "${YELLOW}Estimated time: 30-60 minutes${NC}"
     echo
     echo -e "  ${GREEN}[C]${NC}ontinue | ${GREEN}[B]${NC}ack | ${GREEN}[Q]${NC}uit"
-    read -rp "Select option: " response
+    read -rp "Select option: " response || exit 0
     case "$response" in
         [Cc]) ;;
         [Bb]) return ;;
@@ -2031,14 +2060,14 @@ do_all_maintenance() {
         echo "Started: $(date)"
         echo
         ( sudo apt update && sudo apt full-upgrade -y && sudo apt check ) || echo "[WARN] apt step failed - continuing with cached lists"
-        sudo apt autoclean && sudo apt autoremove --purge -y && sudo apt clean
-        sudo journalctl --vacuum-time=3d
-        sudo tmpreaper --all --protect '/tmp/.X*' --protect '/tmp/.mount_*' 24h /tmp 2>/dev/null
-        rm -rf ~/.cache/thumbnails/*
+        { sudo apt autoclean && sudo apt autoremove --purge -y && sudo apt clean; } || true
+        sudo journalctl --vacuum-time=3d || true
+        sudo tmpreaper --all --protect '/tmp/.X*' --protect '/tmp/.mount_*' 24h /tmp 2>/dev/null || true
+        rm -rf ~/.cache/thumbnails/* 2>/dev/null || true
         sudo freshclam 2>&1 | grep -v "NotifyClamd" || true
-        sudo clamscan -r --max-filesize=2000M --max-scansize=2000M --max-files=20000 --scan-archive=yes --block-encrypted=no -i --log="${LOG_DIR}/clamav-maint-$(timestamp).log" --exclude-dir="^/sys" --exclude-dir="^/proc" --exclude-dir="^/dev" --exclude-dir="^/run" --exclude-dir="^/mnt" --exclude-dir="^/media" --exclude-dir="^/lost+found" /
+        sudo clamscan -r --max-filesize=2000M --max-scansize=2000M --max-files=20000 --scan-archive=yes --block-encrypted=no -i --log="${LOG_DIR}/clamav-maint-$(timestamp).log" --exclude-dir="^/sys" --exclude-dir="^/proc" --exclude-dir="^/dev" --exclude-dir="^/run" --exclude-dir="^/mnt" --exclude-dir="^/media" --exclude-dir="^/lost+found" / || true
         sudo rkhunter --update || true
-        sudo rkhunter --checkall --sk --logfile "${LOG_DIR}/rkhunter-maint-$(timestamp).log" --report-warnings-only --pkgmgr dpkg
+        sudo rkhunter --checkall --sk --logfile "${LOG_DIR}/rkhunter-maint-$(timestamp).log" --report-warnings-only --pkgmgr dpkg || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
@@ -2066,7 +2095,7 @@ do_export_configs() {
     echo -e "${BLUE}Output:${NC} ${TAR_FILE}"
     echo
     echo -e "  ${GREEN}[C]${NC}ontinue | ${GREEN}[B]${NC}ack | ${GREEN}[Q]${NC}uit"
-    read -rp "Select option: " response
+    read -rp "Select option: " response || exit 0
     case "$response" in
         [Cc]) ;;
         [Bb]) return ;;
@@ -2205,7 +2234,7 @@ RESTORE_EOF
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
 
-    sudo rm -rf "$EXPORT_DIR"
+    sudo rm -rf "$EXPORT_DIR" 2>/dev/null || true
     echo -e "${GREEN}Configuration backup complete.${NC}"
     echo -e "${GREEN}Tarball saved to: ${TAR_FILE}${NC}"
     pause_for_review
@@ -2236,7 +2265,7 @@ do_grub_password() {
         echo
         echo "--- Generating PBKDF2 password hash ---"
         HASH_OUTPUT=$(sudo grub-mkpasswd-pbkdf2)
-        HASH_LINE=$(echo "$HASH_OUTPUT" | grep "grub.pbkdf2" | head -1)
+        HASH_LINE=$(echo "$HASH_OUTPUT" | grep "grub.pbkdf2" | head -1 || true)
 
         if [[ -z "$HASH_LINE" ]]; then
             echo "ERROR: Failed to generate password hash."
@@ -2441,7 +2470,7 @@ do_process_accounting() {
         sudo systemctl start sysstat
 
         echo "--- Verifying service ---"
-        sudo systemctl status sysstat --no-pager | head -5
+        { sudo systemctl status sysstat --no-pager | head -5; } || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
@@ -2513,7 +2542,7 @@ do_vuln_scanner_menu() {
         echo -e "  ${GREEN}B)${NC}   Back to main menu"
         echo -e "  ${GREEN}Q)${NC}   Quit script"
         echo
-        read -rp "Select option: " choice
+        read -rp "Select option: " choice || exit 0
         case "$choice" in
             24a) do_debsecan_full ;;
             24b) do_debsecan_high ;;
@@ -2524,7 +2553,7 @@ do_vuln_scanner_menu() {
             [Qq]) exit 0 ;;
             *)
                 echo -e "${RED}Invalid option. Press Enter to try again.${NC}"
-                read -r
+                read -r || exit 0
                 ;;
         esac
     done
@@ -2665,7 +2694,7 @@ do_debsecan_high() {
         if [[ -n "$SEC_PKGS" ]]; then
             for pkg in $SEC_PKGS; do
                 echo "Package: $pkg"
-                apt changelog "$pkg" 2>/dev/null | grep -iE 'CVE-|security|urgent|critical|high' | head -5
+                { apt changelog "$pkg" 2>/dev/null | grep -iE 'CVE-|security|urgent|critical|high' | head -5; } || true
                 echo
             done
         else
@@ -2831,7 +2860,7 @@ do_debsecan_report() {
         # Mint ships security fixes via noble-updates; grepping apt list for
         # 'security' is structurally blind here. Use debsecan when present.
         if command -v debsecan &>/dev/null; then
-            debsecan --suite "$SUITE" 2>/dev/null | grep -v 'NOT-FOR-US\|(undetermined)' | head -20
+            { debsecan --suite "$SUITE" 2>/dev/null | grep -v 'NOT-FOR-US\|(undetermined)' | head -20; } || true
             local OPEN_CVES
             OPEN_CVES=$(debsecan --suite "$SUITE" 2>/dev/null | grep -vc 'NOT-FOR-US\|(undetermined)' || true)
             OPEN_CVES=${OPEN_CVES:-0}
@@ -2926,7 +2955,7 @@ do_perf_tune_wrapper() {
         echo "  cp /path/to/perf-tune.sh $SCRIPT_DIR/"
         echo
         echo -n "Press Enter to return to menu..."
-        read -r
+        read -r || exit 0
         return
     fi
 
@@ -2945,7 +2974,7 @@ do_perf_tune_wrapper() {
     echo -e "  • All settings persist across sessions"
     echo
     echo -e "${CYAN}Press Enter to launch...${NC}"
-    read -r
+    read -r || exit 0
 
     echo
     "$PERF_TUNE"
@@ -2954,7 +2983,7 @@ do_perf_tune_wrapper() {
     echo -e "${CYAN}─────────────────────────────────────${NC}"
     echo -e "${GREEN}Returned from perf-tune.sh.${NC}"
     echo -e "${CYAN}Press Enter to continue...${NC}"
-    read -r
+    read -r || exit 0
 }
 
 
@@ -2968,7 +2997,7 @@ do_perf_tune_wrapper() {
         echo -e "\n${RED}Error: perf-tune.sh not found.${NC}"
         echo "Please copy perf-tune.sh to the same directory as maintain-v7.sh"
         echo -n "Press Enter to return to menu..."
-        read -r
+        read -r || exit 0
         return
     fi
 
@@ -3057,7 +3086,7 @@ TOOLEOF
     echo ""
     echo -e "${GRN:-}Inventory complete. Log saved:${NC} $logfile"
     echo ""
-    read -rp "Press Enter to return to the menu..."
+    read -rp "Press Enter to return to the menu..." || exit 0
 }
 do_quarantine_clean() {
     local QTS="$(date +%Y%m%d-%H%M%S)"
@@ -3070,8 +3099,8 @@ do_quarantine_clean() {
     # ---- 1. Find the newest ClamAV log this suite produced ----
     local LOG=""
     for f in \
-        "$(ls -t "${LOG_DIR}"/clamav-*.log 2>/dev/null | head -1)" \
-        "$(ls -t "${LOG_DIR}"/clamav-quick-scan*.log 2>/dev/null | head -1)"; do
+        "$(ls -t "${LOG_DIR}"/clamav-*.log 2>/dev/null | head -1 || true)" \
+        "$(ls -t "${LOG_DIR}"/clamav-quick-scan*.log 2>/dev/null | head -1 || true)"; do
         [ -n "$f" ] && { LOG="$f"; break; }
     done
     # Fall back to Run All / scheduled scan logs
@@ -3133,7 +3162,7 @@ do_quarantine_clean() {
     # ---- 4. Show the list ----
     echo -e "${BOLD}Files to be quarantined:${NC}"
     echo "------------------------------------------------------------"
-    nl -ba "$CANDIDATES" | head -60
+    { nl -ba "$CANDIDATES" | head -60; } || true
     [ "$FILE_COUNT" -gt 60 ] && echo "  ... and $(( FILE_COUNT - 60 )) more"
     echo "------------------------------------------------------------"
     echo ""
@@ -3143,7 +3172,7 @@ do_quarantine_clean() {
     echo "        ${QDIR}"
     echo "     Nothing is deleted until you review and purge that folder."
     echo -n "Proceed with quarantine? (y/N): "
-    read -r ANSWER
+    read -r ANSWER || exit 0
     case "$ANSWER" in
         [yY]|[yY][eE][sS]) ;;
         *) echo -e "${YELLOW}[WARN]${NC} Aborted — nothing touched."; return 0 ;;
@@ -3161,7 +3190,7 @@ do_quarantine_clean() {
         while IFS= read -r f; do
             if [ -f "$f" ]; then
                 # Preserve the hit signature alongside the file
-                SIG=$(grep -F ": " "$LOG" | grep -F "$f" | head -1 | sed 's/^[^:]*: //;s/ FOUND$//')
+                SIG=$(grep -F ": " "$LOG" | grep -F "$f" | head -1 | sed 's/^[^:]*: //;s/ FOUND$//' || true)
                 SAFE=$(echo "$f" | tr '/' '_' | sed 's/^_//')
                 mv "$f" "${QDIR}/files/${SAFE}" && {
                     echo "MOVED: $f"
@@ -3222,7 +3251,7 @@ do_create_recovery_key() {
     echo -e "${CYAN}------------------------------------------------------${NC}"
     echo
     echo -e "  ${GREEN}[C]${NC}ontinue | ${GREEN}[B]${NC}ack | ${GREEN}[Q]${NC}uit"
-    read -rp "Select option: " response
+    read -rp "Select option: " response || exit 0
     case "$response" in
         [Cc]) ;;
         [Bb]) return ;;
@@ -3235,7 +3264,7 @@ do_create_recovery_key() {
     echo "Available USB devices:"
     lsblk -o NAME,SIZE,TYPE,MOUNTPOINT,MODEL | grep -E "^sd|^nvme" | grep -v "loop"
     echo
-    read -rp "Enter USB device (e.g., /dev/sdb): " USB_DEVICE
+    read -rp "Enter USB device (e.g., /dev/sdb): " USB_DEVICE || exit 0
     
     if [[ ! -b "$USB_DEVICE" ]]; then
         echo -e "${RED}ERROR: Invalid device.${NC}"
@@ -3243,7 +3272,7 @@ do_create_recovery_key() {
     fi
 
     echo -n "Type WIPE to confirm erasure: "
-    read CONFIRM
+    read CONFIRM || exit 0
     [[ "$CONFIRM" != "WIPE" ]] && { echo "Aborted."; return; }
 
     echo -e "\n${YELLOW}Creating recovery key...${NC}\n"
@@ -3313,12 +3342,12 @@ set -euo pipefail
 echo "=== Live Recovery Tool ==="
 lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT,LABEL
 echo
-read -rp "Enter target root partition: " PART
+read -rp "Enter target root partition: " PART || exit 0
 [[ ! -b "$PART" ]] && { echo "Invalid partition"; exit 1; }
 MNT=$(mktemp -d)
 sudo mount "$PART" "$MNT"
 echo "1) Restore configs | 2) Remove all hardening | 3) Remove GRUB password only"
-read -rp "Choice [1-3]: " ACTION
+read -rp "Choice [1-3]: " ACTION || exit 0
 case "$ACTION" in
     1) cp -r /recovery/configs/* "${MNT}/etc/" 2>/dev/null; sudo update-grub ;;
     2) rm -f "${MNT}/etc/grub.d/40_custom_grubauth" "${MNT}/etc/sysctl.d/"*.conf* "${MNT}/etc/audit/rules.d/hardening.rules" 2>/dev/null; sudo mount --bind /dev "${MNT}/dev"; sudo mount --bind /proc "${MNT}/proc"; sudo mount --bind /sys "${MNT}/sys"; sudo chroot "$MNT" update-grub; sudo umount -R "$MNT" ;;
@@ -3363,18 +3392,21 @@ pause_for_review() {
     echo
     echo -e "${CYAN}------------------------------------------------------${NC}"
     echo -n "Press Enter to return to menu..."
-    read -r
+    read -r || exit 0
 }
 
 # ===============================================================
 # Main Loop (v8.0 decade numbering)
 # ===============================================================
-# ===============================================================
-# Main Loop (v8.0 decade numbering)
-# ===============================================================
+# Handle --setup before entering the interactive menu
+if [[ "$RUN_SETUP_ONLY" == "true" ]]; then
+    do_initial_setup
+    exit 0
+fi
+
 while true; do
     show_menu
-    read -r choice
+    read -r choice || exit 0
 
     case "$choice" in
         1)  do_initial_setup ;;
@@ -3411,7 +3443,7 @@ while true; do
             ;;
         *)
             echo -e "${RED}Invalid option [$choice]. Press Enter to try again.${NC}"
-            read
+            read || exit 0
             continue
             ;;
     esac
