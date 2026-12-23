@@ -1,4 +1,4 @@
-# maintain-v7.sh v8.0 — System Maintenance & Security Suite
+# maintain.sh v8.0 — System Maintenance & Security Suite
 
 **Author:** Dave Wells  
 **Launch Date:** July 2026  
@@ -11,10 +11,10 @@
 
 ```bash
 # Bootstrap on new machine (installs all tools)
-./maintain-v7.sh --setup
+./maintain.sh --setup
 
 # Interactive menu
-./maintain-v7.sh
+./maintain.sh
 ```
 
 ## Recommended Usage Cadence
@@ -190,7 +190,7 @@ Creates a bootable USB recovery drive containing:
 - Critical system config backups
 - Automated recovery script (`recover.sh`)
 - GRUB password reminder file (`GRUB-PASSWORD-REMINDER.txt`)
-- Copy of `maintain-v7.sh`
+- Copy of `maintain.sh`
 
 **Use when:**
 
@@ -206,7 +206,7 @@ Creates a bootable USB recovery drive containing:
 
 ```bash
 # Creates tarball in script directory
-./maintain-v7.sh  # select Option 51
+./maintain.sh  # select Option 51
 # Output: config-backup-YYYYMMDD-HHMMSS.tar.gz
 ```
 

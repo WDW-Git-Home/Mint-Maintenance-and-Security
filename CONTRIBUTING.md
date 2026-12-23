@@ -1,4 +1,4 @@
-# Contributing to maintain-v7.sh
+# Contributing to maintain.sh
 
 Thank you for your interest in contributing! This is a personal system maintenance and security toolkit designed for Debian/Ubuntu-based Linux distributions.
 
@@ -53,19 +53,19 @@ Thank you for your interest in contributing! This is a personal system maintenan
 4. **Test locally:**
    ```bash
    # Run the script and test your module
-   sudo ./maintain-v7.sh
+   sudo ./maintain.sh
 
    # Verify no syntax errors
-   bash -n maintain-v7.sh
+   bash -n maintain.sh
 
    # Check for shellcheck issues (if installed)
-   shellcheck maintain-v7.sh
+   shellcheck maintain.sh
    ```
 5. **Update documentation** if needed:
    - `README.md` — new menu options, config files, usage examples
    - `TROUBLESHOOTING.md` — any new known issues
    - `CHANGELOG.md` — add your changes under `[Unreleased]`
-   - `man/maintain-v7.8` — update man page for new options
+   - `man/man8/maintain.8` — update man page for new options
 6. **Submit a pull request** with:
    - Clear title describing the change
    - Description of what and why

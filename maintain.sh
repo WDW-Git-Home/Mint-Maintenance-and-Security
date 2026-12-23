@@ -1,7 +1,7 @@
 #!/bin/bash
 # ===================================================================
 # System Maintenance & Security Suite
-# Version 7.7 — Complete Security Toolkit with Recovery Key
+# Version 8.0 — Complete Security Toolkit with Recovery Key
 #
 # Original author: Dave Wells
 # Launch Date: July 2026
@@ -30,8 +30,8 @@
 #   99:    Exit (always last, never changes)
 #
 # Usage:
-#   ./maintain-v7.sh              # Interactive menu
-#   ./maintain-v7.sh --setup      # Run initial setup only
+#   ./maintain.sh              # Interactive menu
+#   ./maintain.sh --setup      # Run initial setup only
 #
 # GRUB PASSWORD:
 #   Option 35 sets a GRUB bootloader password.
@@ -43,7 +43,7 @@
 # RECOVERY KEY:
 #   Option 98: Creates a bootable USB with config backups and recovery script
 #   Use if system won't boot or GRUB password is lost
-#   Contains: configs/, scripts/recover.sh, scripts/maintain-v7.sh
+#   Contains: configs/, scripts/recover.sh, scripts/maintain.sh
 #   GRUB-PASSWORD-REMINDER.txt included on USB
 # ===================================================================
 
@@ -446,7 +446,7 @@ view_readme() {
     clear
     cat << 'README_EOF'
 ===============================================================================
-                  MAINTAIN-V7.SH — README FIRST
+                  MAINTAIN.SH — README FIRST
                  System Maintenance & Security Suite v8.0
 ===============================================================================
 
@@ -455,8 +455,8 @@ LAUNCH DATE: July 2026
 COMPATIBILITY: Debian/Ubuntu-based Linux (tested on Linux Mint 22.3)
 
 QUICK START:
-  ./maintain-v7.sh --setup          # Bootstrap on new machine
-  ./maintain-v7.sh                  # Interactive menu
+  ./maintain.sh --setup          # Bootstrap on new machine
+  ./maintain.sh                  # Interactive menu
 
 REGULAR USE:
   Weekly: Options 11, 12, 13, 21b, 24a
@@ -484,7 +484,7 @@ GRUB PASSWORD:
 RECOVERY KEY:
   Option 98: Creates a bootable USB with config backups and recovery script
   Use if system won't boot or GRUB password is lost
-  Contains: configs/, scripts/recover.sh, scripts/maintain-v7.sh
+  Contains: configs/, scripts/recover.sh, scripts/maintain.sh
   GRUB-PASSWORD-REMINDER.txt included on USB
 
 BACKUP & RESTORE:
@@ -639,7 +639,7 @@ do_firmware_check() {
 #
 # EDIT 2 - Verify with syntax check before running:
 #
-#              bash -n maintain-v7.sh && echo "SYNTAX OK"
+#              bash -n maintain.sh && echo "SYNTAX OK"
 #
 # WHY THIS DESIGN:
 #   - Returns 0 in every skip path so set -euo pipefail never kills the
@@ -978,7 +978,7 @@ do_cron_create() {
     local CLAM_LOG="/var/log/clamav/scheduled-scan.log"
 
     sudo tee "$CRON_FILE" > /dev/null << CRON_EOF
-# ClamAV scheduled scan — created by maintain-v7.sh (Option 21e)
+# ClamAV scheduled scan — created by maintain.sh (Option 21e)
 # Schedule: $CRON_EXPR
 # Scope: $SCAN_PATH
 $CRON_EXPR root /usr/bin/clamscan -r $PUA_FLAG \\
@@ -2151,7 +2151,7 @@ do_export_configs() {
         done
 
         if [[ -f "${BASH_SOURCE[0]}" ]]; then
-            SCRIPT_DEST="${EXPORT_DIR}/opt/maintain-v7.sh"
+            SCRIPT_DEST="${EXPORT_DIR}/opt/maintain.sh"
             mkdir -p "$(dirname "$SCRIPT_DEST")"
             cp "${BASH_SOURCE[0]}" "$SCRIPT_DEST"
             echo "  [FOUND]    ${BASH_SOURCE[0]} (maintenance script)"
@@ -2161,13 +2161,13 @@ do_export_configs() {
 
         echo "  [CREATED]  README-first.txt"
         cat > "${EXPORT_DIR}/README-first.txt" << 'READMEME'
-MAINTAIN-V7.SH — QUICK REFERENCE v8.0
+MAINTAIN.SH — QUICK REFERENCE v8.0
 ======================================
 Author: Dave Wells, July 2026
 
 QUICK START:
-  ./maintain-v7.sh --setup          # Bootstrap
-  ./maintain-v7.sh                  # Interactive menu
+  ./maintain.sh --setup          # Bootstrap
+  ./maintain.sh                  # Interactive menu
 
 REGULAR USE:
   Weekly: Options 11, 12, 13, 21b, 24a
@@ -2209,7 +2209,7 @@ RESTORE_EOF
         {
             echo "=== Configuration Backup Manifest ==="
             echo "Created: $(date)"
-            echo "Script: maintain-v7.sh (v8.0)"
+            echo "Script: maintain.sh (v8.0)"
             echo "Hostname: $(hostname)"
             echo "Files found: $FOUND_COUNT"
             echo "Files missing: $MISSING_COUNT"
@@ -2333,7 +2333,7 @@ do_sysctl_advanced() {
 
         echo "--- Writing sysctl configuration ---"
         sudo tee /etc/sysctl.d/99-lumo-advanced-hardening.conf > /dev/null << 'EOF'
-# Advanced sysctl hardening — created by maintain-v7.sh (Option 34)
+# Advanced sysctl hardening — created by maintain.sh (Option 34)
 # VM-Compatible: forwarding=1 for virtualization host support
 # Complements 99-desktop-hardening.conf (Option 31)
 
@@ -2398,7 +2398,7 @@ do_auditd_rules() {
 
         echo "--- Creating audit rules ---"
         sudo tee /etc/audit/rules.d/hardening.rules > /dev/null << 'EOF'
-# Audit rules — created by maintain-v7.sh (Option 36)
+# Audit rules — created by maintain.sh (Option 36)
 -D
 -b 8192
 -f 1
@@ -2504,7 +2504,7 @@ do_disable_protocols() {
         sudo tee /etc/modprobe.d/disable-unused.conf > /dev/null << 'EOF'
 # Disable rare/unneeded network protocols
 # Reduces attack surface without impacting normal desktop use
-# Created by maintain-v7.sh (Option 38 — protocol disabling)
+# Created by maintain.sh (Option 38 — protocol disabling)
 
 install dccp /bin/true
 install sctp /bin/true
@@ -2879,7 +2879,7 @@ do_debsecan_report() {
         echo "4. Re-run this scan after updates to verify remediation"
         echo "5. Schedule regular scans (Option 6e for ClamAV, 24a for CVEs)"
         echo
-        echo "Report generated by maintain-v7.sh (Option 24d)"
+        echo "Report generated by maintain.sh (Option 24d)"
         echo "============================================"
     } > "$REPORT" 2>&1
 
@@ -2945,7 +2945,7 @@ do_perf_tune_wrapper() {
 
     if [[ ! -f "$PERF_TUNE" ]]; then
         echo -e "\n${RED}Error: perf-tune.sh not found.${NC}"
-        echo "Please copy perf-tune.sh to the same directory as maintain-v7.sh"
+        echo "Please copy perf-tune.sh to the same directory as maintain.sh"
         echo "Download it or use the one we created earlier."
         echo
         echo -e "${CYAN}Current directory: $SCRIPT_DIR${NC}"
@@ -2995,7 +2995,7 @@ do_perf_tune_wrapper() {
 
     if [[ ! -f "$PERF_TUNE" ]]; then
         echo -e "\n${RED}Error: perf-tune.sh not found.${NC}"
-        echo "Please copy perf-tune.sh to the same directory as maintain-v7.sh"
+        echo "Please copy perf-tune.sh to the same directory as maintain.sh"
         echo -n "Press Enter to return to menu..."
         read -r || exit 0
         return
@@ -3007,7 +3007,7 @@ do_perf_tune_wrapper() {
     fi
 
     echo -e "\n${CYAN}Launching Performance Gear Shift Tool...${NC}"
-    echo -e "${CYAN}(Press B or Q to return to maintain-v7.sh)${NC}"
+    echo -e "${CYAN}(Press B or Q to return to maintain.sh)${NC}"
     echo
 
     "$PERF_TUNE"
@@ -3029,7 +3029,7 @@ do_perf_tune_wrapper() {
 #   2. Dispatcher:   54) do_quarantine_clean ;;
 #   3. Menu row:     echo -e "  ${GREEN}54)${NC} Quarantine & Clean ClamAV Findings"
 #      Prompt line:  [1-54, 98, 99]
-#   4. bash -n maintain-v7.sh && echo "SYNTAX OK"
+#   4. bash -n maintain.sh && echo "SYNTAX OK"
 # ================================================================
 
 # ============================================================
@@ -3313,8 +3313,8 @@ do_create_recovery_key() {
         done
         
         # Copy this script
-        sudo cp "${BASH_SOURCE[0]}" "${RECOVERY_DIR}/scripts/maintain-v7.sh"
-        sudo chmod +x "${RECOVERY_DIR}/scripts/maintain-v7.sh"
+        sudo cp "${BASH_SOURCE[0]}" "${RECOVERY_DIR}/scripts/maintain.sh"
+        sudo chmod +x "${RECOVERY_DIR}/scripts/maintain.sh"
         
         # Create GRUB password reminder
         sudo tee "${RECOVERY_DIR}/GRUB-PASSWORD-REMINDER.txt" > /dev/null << 'GRUB_NOTE'

@@ -1,4 +1,4 @@
-Troubleshooting — maintain-v7.sh
+Troubleshooting — maintain.sh
 Common Issues & Solutions
 1. AIDE Initialization Timeouts
 
@@ -18,7 +18,7 @@ sudo nano /etc/aide/aide.conf
 !/var/lib/docker  # If Docker installed
 
 # Re-initialize
-sudo ./maintain-v7.sh → Option 1 (includes AIDE init)
+sudo ./maintain.sh → Option 1 (includes AIDE init)
 2. AIDE Permission Denied on /tmp/.mount_*
 
 Symptom:
@@ -34,7 +34,7 @@ mount | grep /tmp
 pkill -f joplin
 
 # Retry AIDE check
-sudo ./maintain-v7.sh → Option 8
+sudo ./maintain.sh → Option 8
 3. ClamAV Database Update Failures
 
 Symptom:
@@ -83,7 +83,7 @@ Fix:
 
 # Manual workaround during scan:
 export DEBSECAN_SUITE="noble"
-sudo ./maintain-v7.sh → Option 22a
+sudo ./maintain.sh → Option 22a
 6. GRUB Password Lockout
 
 Symptom: System boots to GRUB password prompt, password forgotten.
@@ -95,7 +95,7 @@ sudo ./recover.sh
 # Choice 3: Remove GRUB password only
 
 Alternative (if system boots):
-sudo ./maintain-v7.sh → Option 14 (Revert All Hardening)
+sudo ./maintain.sh → Option 14 (Revert All Hardening)
 7. Lynis Score Unexpectedly Low After Hardening
 
 Symptom: Applied all hardening options but score < 70.
@@ -107,7 +107,7 @@ Fix:
 sudo reboot
 
 # Re-run audit
-sudo ./maintain-v7.sh → Option 12
+sudo ./maintain.sh → Option 12
 8. Fail2Ban SSH Jail Not Active
 
 Symptom:
@@ -123,7 +123,7 @@ sudo fail2ban-client status sshd
 cat /etc/fail2ban/jail.local
 
 # If missing, recreate via Option 1
-sudo ./maintain-v7.sh → Option 1
+sudo ./maintain.sh → Option 1
 9. rkhunter False Positives After Software Installation
 
 Symptom:
@@ -133,7 +133,7 @@ Cause: Legitimate software installation changed file checksums.
 
 Fix:
 # Update baseline AFTER verifying change is legitimate
-sudo ./maintain-v7.sh → Option 7b (Rootkit Hunter — Update Baseline + Scan)
+sudo ./maintain.sh → Option 7b (Rootkit Hunter — Update Baseline + Scan)
 
 # Or manually whitelist specific file:
 echo 'APP_WHITELIST="/usr/bin/newbinary"' >> /etc/rkhunter.conf.d/local.conf
@@ -175,10 +175,10 @@ Cause: Those hardening modules were never applied (Options 9-21 not executed).
 
 Fix:
 # Apply desired hardening first
-sudo ./maintain-v7.sh → Options 9, 11, 17-21
+sudo ./maintain.sh → Options 9, 11, 17-21
 
 # Then re-export
-sudo ./maintain-v7.sh → Option 16
+sudo ./maintain.sh → Option 16
 Performance Tuning Issues (Option 23 / perf-tune.sh)
 13. perf-tune.sh Not Found
 
@@ -186,8 +186,8 @@ Symptom:
 Error: perf-tune.sh not found.
 
 Fix:
-# Copy perf-tune.sh to same directory as maintain-v7.sh
-cp /path/to/perf-tune.sh ./maintain-v7.sh/
+# Copy perf-tune.sh to same directory as maintain.sh
+cp /path/to/perf-tune.sh ./maintain.sh/
 chmod +x perf-tune.sh
 
 # Or download latest version
@@ -204,7 +204,7 @@ rm /etc/sysctl.d/99-lumo-hardening.conf
 rm /etc/sysctl.d/99-lumo-advanced-hardening.conf
 
 # Or use Option 14 to revert all hardening
-sudo ./maintain-v7.sh → Option 14
+sudo ./maintain.sh → Option 14
 Recovery Procedures
 System Won't Boot After Hardening
 
@@ -225,7 +225,7 @@ Delete corrupted database
 sudo rm /var/lib/aide/aide.db*
 Re-initialize
 
-sudo ./maintain-v7.sh → Option 1 (includes AIDE init)
+sudo ./maintain.sh → Option 1 (includes AIDE init)
 
 ### GRUB Bootloader Broken After Password Set
 
@@ -244,7 +244,7 @@ rm /etc/grub.d/40_custom_grubauth update-grub exit sudo reboot
 | Resource | How to Access |
 |----------|---------------|
 | Check logs | `ls -lt ./logs/` |
-| Review README | `sudo ./maintain-v7.sh → Option 2` |
+| Review README | `sudo ./maintain.sh → Option 2` |
 | Manual tool docs | `man clamscan`, `man rkhunter`, `man lynis` |
 | Contact author | Dave Wells |
 

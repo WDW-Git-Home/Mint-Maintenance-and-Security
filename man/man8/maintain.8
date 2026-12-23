@@ -1,14 +1,14 @@
-.TH MAINTAIN-V7.SH 8 "August 2026" "v7.7" "System Administration"
+.TH MAINTAIN.SH 8 "December 2026" "v8.0" "System Administration"
 .SH NAME
-maintain-v7.sh \- modular system maintenance, security hardening, and vulnerability scanning utility for Debian/Ubuntu-based Linux
+maintain.sh \- modular system maintenance, security hardening, and vulnerability scanning utility for Debian/Ubuntu-based Linux
 
 .SH SYNOPSIS
-.B ./maintain-v7.sh
+.B ./maintain.sh
 .RB [ OPTIONS ]
 
 .SH DESCRIPTION
 .PP
-.B maintain-v7.sh
+.B maintain.sh
 is a monolithic Bash script providing a menu-driven interface for system maintenance tasks including antivirus scanning, rootkit detection, file integrity monitoring, kernel hardening, vulnerability assessment, and automated recovery.
 
 .PP
@@ -215,26 +215,26 @@ VirusTotal API key storage
 
 .SS First-time Setup
 .EX
-$ ./maintain-v7.sh --setup
+$ ./maintain.sh --setup
 # Installs all tools, initializes AIDE baseline, configures Fail2Ban
 .EE
 
 .SS Weekly Maintenance
 .EX
-$ ./maintain-v7.sh
+$ ./maintain.sh
 # Select Options 3, 4, 5, 6b, 7a in sequence
 # OR use Option 15 (Run All Maintenance)
 .EE
 
 .SS Monthly Security Audit
 .EX
-$ ./maintain-v7.sh → Option 12 (Lynis)
+$ ./maintain.sh → Option 12 (Lynis)
 # Review hardening index and warnings
 .EE
 
 .SS As-Needed Hardening
 .EX
-$ ./maintain-v7.sh → Options 9-11, 17-21
+$ ./maintain.sh → Options 9-11, 17-21
 # Apply individual hardening measures
 .EE
 
