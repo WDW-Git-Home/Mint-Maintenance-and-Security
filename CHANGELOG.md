@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - .gitignore: quarantine/ ignored (malware samples + absolute machine paths)
 
 ### Added
+- Option 55: Uninstall Suite — reverts hardening, removes the suite's config
+  files, purges the packages it installed (simulates first and stops if apt
+  would remove anything outside the suite's list), clears
+  ~/.config/maintain and ~/.config/perf-tune. Logs and quarantine/ remain
+- Hardening revert steps factored into revert_hardening_actions(), shared
+  by Option 39 and Option 55
 - Option 43: Tool & State Inventory — name/version/status of every tool the
   suite uses, honest MISSING rows, log to logs/tool-inventory-*.log
 - Option 54: Quarantine & Clean ClamAV Findings

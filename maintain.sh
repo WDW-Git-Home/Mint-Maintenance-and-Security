@@ -21,6 +21,7 @@
 #   - Configuration export/backup
 #   - Live Recovery Key creation (Option 98)
 #   - Built-in README viewer
+#   - Full uninstall (Option 55)
 #
 # Menu Layout:
 #   1-9:    Setup & Info   | 11-19: Maintenance
@@ -184,6 +185,7 @@ show_menu() {
     echo -e "  ${GREEN}52)${NC} Performance Gear Shift"
     echo
     echo -e "  ${GREEN}54)${NC} Quarantine & Clean ClamAV Findings"
+    echo -e "  ${GREEN}55)${NC} Uninstall Suite (remove packages & configs)"
     echo -e "${BOLD}RECOVERY${NC}"
     echo -e "  ${GREEN}98)${NC} Create Live Recovery Key (USB)"
     echo
@@ -193,7 +195,7 @@ show_menu() {
     echo -e "${CYAN}==============================================================${NC}"
     echo -e "Logs saved to: ${LOG_DIR}"
     echo -e "${CYAN}==============================================================${NC}"
-    echo -n "Select an option [1-54, 98, 99]: "
+    echo -n "Select an option [1-55, 98, 99]: "
 }
 
 # ===============================================================
@@ -484,6 +486,11 @@ RECOVERY KEY:
 BACKUP & RESTORE:
   Option 51: Export Configuration Backup
   To restore: tar xzf *.tar.gz && sudo ./restore-configs.sh
+
+UNINSTALL:
+  Option 55: Uninstall Suite — reverts hardening, removes the config files this
+             script created, purges the tool packages, clears ~/.config/maintain
+             and ~/.config/perf-tune. Logs and quarantine/ are left in place.
 
 CONFIGURATION FILES:
   /etc/rkhunter.conf.local               - rkhunter whitelists
@@ -1949,6 +1956,67 @@ do_fail2ban() {
 
 # ===============================================================
 # OPTION 14: Revert Hardening Changes (Expanded for v8.0)
+# -------------------------------------------------------------------
+# Hardening revert steps — shared by Option 39 and Option 55 (Uninstall).
+# Emits progress lines only; caller wraps in `{ ... } | tee`.
+# -------------------------------------------------------------------
+revert_hardening_actions() {
+
+    # --- Sysctl (both basic and advanced) ---
+    echo "--- Removing sysctl hardening configs ---"
+    sudo rm -f /etc/sysctl.d/99-desktop-hardening.conf 2>/dev/null || true
+    sudo rm -f /etc/sysctl.d/99-lumo-hardening.conf 2>/dev/null || true
+    sudo rm -f /etc/sysctl.d/99-lumo-advanced-hardening.conf 2>/dev/null || true
+    sudo sysctl --system 2>&1 || true
+
+    # --- UMASK ---
+    echo "--- Reverting UMASK ---"
+    sudo sed -i 's/^UMASK.*/UMASK 022/' /etc/login.defs
+
+    # --- Password policy ---
+    echo "--- Reverting password policy ---"
+    sudo sed -i '/^PASS_MAX_DAYS/d; /^PASS_MIN_DAYS/d; /^PASS_WARN_AGE/d' /etc/login.defs
+    sudo sed -i '/pam_pwquality.so/d' /etc/pam.d/common-password 2>/dev/null || true
+    sudo apt autoremove --purge -y libpam-pwquality 2>&1 || true
+
+    # --- CUPS ---
+    echo "--- Reverting CUPS permissions ---"
+    sudo chown root:cups /etc/cups/cupsd.conf 2>/dev/null || true
+    sudo chmod 644 /etc/cups/cupsd.conf 2>/dev/null || true
+
+    # --- Banners ---
+    echo "--- Reverting login banners ---"
+    echo "Linux Mint 22.3 \n \l" | sudo tee /etc/issue > /dev/null
+    echo "Linux Mint 22.3 \n \l" | sudo tee /etc/issue.net > /dev/null
+
+    # --- Auditd ---
+    echo "--- Reverting auditd ---"
+    sudo systemctl stop auditd 2>/dev/null || true
+    sudo systemctl disable auditd 2>/dev/null || true
+    sudo rm -f /etc/audit/rules.d/hardening.rules 2>/dev/null || true
+    sudo auditctl -D 2>/dev/null || true
+
+    # --- GRUB password ---
+    echo "--- Reverting GRUB password ---"
+    sudo rm -f /etc/grub.d/40_custom_grubauth 2>/dev/null || true
+    sudo update-grub 2>/dev/null || true
+
+    # --- Process accounting ---
+    echo "--- Reverting process accounting ---"
+    sudo systemctl stop sysstat 2>/dev/null || true
+    sudo systemctl disable sysstat 2>/dev/null || true
+    sudo apt autoremove --purge -y sysstat 2>&1 || true
+
+    # --- Protocol blocks ---
+    echo "--- Reverting protocol blocks ---"
+    sudo rm -f /etc/modprobe.d/disable-unused.conf 2>/dev/null || true
+
+    # --- Helper packages ---
+    echo "--- Removing helper packages ---"
+    sudo apt autoremove --purge -y apt-listchanges needrestart debsums 2>&1 || true
+
+}
+
 # ===============================================================
 do_revert_hardening() {
     local LOG="${LOG_DIR}/hardening-revert-$(timestamp).log"
@@ -1977,58 +2045,7 @@ do_revert_hardening() {
         echo "Started: $(date)"
         echo
 
-        # --- Sysctl (both basic and advanced) ---
-        echo "--- Removing sysctl hardening configs ---"
-        sudo rm -f /etc/sysctl.d/99-desktop-hardening.conf 2>/dev/null || true
-        sudo rm -f /etc/sysctl.d/99-lumo-hardening.conf 2>/dev/null || true
-        sudo rm -f /etc/sysctl.d/99-lumo-advanced-hardening.conf 2>/dev/null || true
-        sudo sysctl --system 2>&1 || true
-
-        # --- UMASK ---
-        echo "--- Reverting UMASK ---"
-        sudo sed -i 's/^UMASK.*/UMASK 022/' /etc/login.defs
-
-        # --- Password policy ---
-        echo "--- Reverting password policy ---"
-        sudo sed -i '/^PASS_MAX_DAYS/d; /^PASS_MIN_DAYS/d; /^PASS_WARN_AGE/d' /etc/login.defs
-        sudo sed -i '/pam_pwquality.so/d' /etc/pam.d/common-password 2>/dev/null || true
-        sudo apt autoremove --purge -y libpam-pwquality 2>&1 || true
-
-        # --- CUPS ---
-        echo "--- Reverting CUPS permissions ---"
-        sudo chown root:cups /etc/cups/cupsd.conf 2>/dev/null || true
-        sudo chmod 644 /etc/cups/cupsd.conf 2>/dev/null || true
-
-        # --- Banners ---
-        echo "--- Reverting login banners ---"
-        echo "Linux Mint 22.3 \n \l" | sudo tee /etc/issue > /dev/null
-        echo "Linux Mint 22.3 \n \l" | sudo tee /etc/issue.net > /dev/null
-
-        # --- Auditd ---
-        echo "--- Reverting auditd ---"
-        sudo systemctl stop auditd 2>/dev/null || true
-        sudo systemctl disable auditd 2>/dev/null || true
-        sudo rm -f /etc/audit/rules.d/hardening.rules 2>/dev/null || true
-        sudo auditctl -D 2>/dev/null || true
-
-        # --- GRUB password ---
-        echo "--- Reverting GRUB password ---"
-        sudo rm -f /etc/grub.d/40_custom_grubauth 2>/dev/null || true
-        sudo update-grub 2>/dev/null || true
-
-        # --- Process accounting ---
-        echo "--- Reverting process accounting ---"
-        sudo systemctl stop sysstat 2>/dev/null || true
-        sudo systemctl disable sysstat 2>/dev/null || true
-        sudo apt autoremove --purge -y sysstat 2>&1 || true
-
-        # --- Protocol blocks ---
-        echo "--- Reverting protocol blocks ---"
-        sudo rm -f /etc/modprobe.d/disable-unused.conf 2>/dev/null || true
-
-        # --- Helper packages ---
-        echo "--- Removing helper packages ---"
-        sudo apt autoremove --purge -y apt-listchanges needrestart debsums 2>&1 || true
+        revert_hardening_actions
 
         echo
         echo "Completed: $(date)"
@@ -3252,6 +3269,179 @@ do_quarantine_clean() {
 }
 
 # ===============================================================
+# OPTION 55: Uninstall Suite (remove everything this script set up)
+# ===============================================================
+do_uninstall_suite() {
+    local LOG="${LOG_DIR}/uninstall-$(timestamp).log"
+
+    # Packages the suite's setup/hardening options install. Order is irrelevant.
+    local PKGS=(
+        clamav clamav-daemon
+        rkhunter
+        chkrootkit
+        aide aide-common
+        lynis
+        fail2ban
+        tmpreaper
+        libpam-pwquality
+        sysstat
+        auditd audispd-plugins
+        apt-listchanges needrestart debsums
+    )
+
+    # Config files the suite creates (not package-owned, so purge won't touch
+    # them). The hardening ones are also removed by revert_hardening_actions().
+    local CONFIGS=(
+        /etc/rkhunter.conf.local
+        /etc/fail2ban/jail.local
+        /etc/aide/aide.conf
+        /etc/sysctl.d/99-desktop-hardening.conf
+        /etc/sysctl.d/99-lumo-hardening.conf
+        /etc/sysctl.d/99-lumo-advanced-hardening.conf
+        /etc/sysctl.d/99-perf-tune-desktop.conf
+        /etc/sysctl.d/99-perf-tune-gaming.conf
+        /etc/audit/rules.d/hardening.rules
+        /etc/grub.d/40_custom_grubauth
+        /etc/modprobe.d/disable-unused.conf
+        /etc/cron.d/maintain-clamav-scan
+        /var/lib/aide/aide.db
+        /var/lib/aide/aide.db.new
+    )
+
+    clear
+    echo -e "${CYAN}======================================================${NC}"
+    echo -e "${CYAN}    Uninstall Suite — Remove Packages & Configs       ${NC}"
+    echo -e "${CYAN}======================================================${NC}"
+    echo
+    echo -e "${BOLD}This will:${NC}"
+    echo -e "  • Revert all hardening changes (same as Option 39)"
+    echo -e "  • Delete the config files this suite created"
+    echo -e "  • Remove the ClamAV cron job (if present)"
+    echo -e "  • Remove ~/.config/maintain (VirusTotal key/quota) and perf-tune state"
+    echo -e "  • Purge the tool packages the suite installed"
+    echo
+    echo -e "${BOLD}This will NOT:${NC}"
+    echo -e "  • Delete your logs (${LOG_DIR}) or quarantine/ samples"
+    echo -e "  • Touch unrelated packages (fwupd, gnome-control-center, libvirt...)"
+    echo
+    echo -e "${BLUE}Reversible:${NC}     No — packages are purged (re-run Option 1 to restore)"
+    echo -e "${BLUE}Risk Level:${NC}     Medium — removes tools; system stays bootable"
+    echo
+    echo -e "${CYAN}------------------------------------------------------${NC}"
+    echo
+    echo -e "  ${GREEN}[C]${NC}ontinue   ${GREEN}[B]${NC}ack to main menu   ${GREEN}[Q]${NC}uit script"
+    echo
+    read -rp "Select option: " response || exit 0
+    case "$response" in
+        [Cc]) ;;
+        [Bb]) return ;;
+        [Qq]) exit 0 ;;
+        *) do_uninstall_suite; return ;;
+    esac
+
+    # ---- Simulation first: show exactly what apt would remove -------
+    local INSTALLED=()
+    for pkg in "${PKGS[@]}"; do
+        if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
+            INSTALLED+=("$pkg")
+        fi
+    done
+
+    echo
+    echo -e "${BOLD}Packages to purge:${NC}"
+    if [[ ${#INSTALLED[@]} -eq 0 ]]; then
+        echo "  (none of the suite's packages are installed)"
+    else
+        printf '  %s\n' "${INSTALLED[@]}"
+    fi
+
+    if [[ ${#INSTALLED[@]} -gt 0 ]]; then
+        echo
+        echo -e "${BOLD}apt simulation:${NC}"
+        local SIM_OUT
+        SIM_OUT=$(apt-get -s purge "${INSTALLED[@]}" 2>&1 || true)
+        echo "$SIM_OUT" | sed -n '/^The following packages will be REMOVED/,/^[0-9]/p' | sed 's/^/  /'
+        echo
+        # Safety gate: anything removed that is NOT in our own list means apt
+        # is cascading through a reverse dependency. Stop and make the user
+        # look before touching it.
+        local EXTRA
+        EXTRA=$(echo "$SIM_OUT" | grep -E '^(Purg|Remv) ' | awk '{print $2}' \
+                | grep -vxF -f <(printf '%s\n' "${INSTALLED[@]}") || true)
+        if [[ -n "$EXTRA" ]]; then
+            echo -e "${RED}WARNING: apt would also remove packages outside this suite's list:${NC}"
+            echo "$EXTRA" | sed 's/^/  /'
+            echo
+            echo -e "${YELLOW}Those are dependency cascades. Review them, then type YES to proceed.${NC}"
+            echo -n "Type YES to continue: "
+            read -r extra_ok || exit 0
+            [[ "$extra_ok" == "YES" ]] || { echo "Aborted."; pause_for_review; return; }
+        fi
+    fi
+
+    echo
+    echo -n "Proceed with uninstall? [y/N]: "
+    read -r confirm || exit 0
+    [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Uninstall cancelled."; pause_for_review; return; }
+
+    echo -e "\n${YELLOW}Logging to: ${LOG}${NC}\n"
+
+    {
+        echo "=== Uninstall Suite ==="
+        echo "Started: $(date)"
+        echo
+
+        # ---- 1. Revert hardening (shared with Option 39) ----
+        echo "--- Reverting hardening changes ---"
+        revert_hardening_actions
+
+        # ---- 2. Remove the suite's own config files ----
+        echo
+        echo "--- Removing suite config files ---"
+        for f in "${CONFIGS[@]}"; do
+            if sudo test -e "$f"; then
+                { sudo rm -f "$f" && echo "  removed: $f"; } || true
+            fi
+        done
+
+        # ---- 3. Quiet ClamAV services then purge packages ----
+        echo
+        echo "--- Stopping services ---"
+        { sudo systemctl stop clamav-freshclam clamav-daemon fail2ban auditd sysstat 2>/dev/null; } || true
+
+        echo
+        echo "--- Purging packages ---"
+        if [[ ${#INSTALLED[@]} -gt 0 ]]; then
+            sudo apt-get purge -y "${INSTALLED[@]}" 2>&1 || true
+        else
+            echo "  (nothing to purge)"
+        fi
+        sudo apt-get autoremove --purge -y 2>&1 || true
+
+        # ---- 4. User-level state ----
+        echo
+        echo "--- Removing user config (VT key / quota) ---"
+        rm -rf "${HOME}/.config/maintain" 2>/dev/null || true
+        rm -rf "${HOME}/.config/perf-tune" 2>/dev/null || true
+
+        echo
+        echo "--- Left in place on purpose ---"
+        echo "  logs:      ${LOG_DIR}"
+        echo "  quarantine: ${SCRIPT_DIR}/quarantine"
+        echo "  script:    ${BASH_SOURCE[0]}"
+
+        echo
+        echo "Completed: $(date)"
+    } 2>&1 | tee "$LOG"
+
+    echo
+    echo -e "${GREEN}Uninstall complete.${NC}"
+    echo -e "${YELLOW}To reinstall the suite, re-run: ${BASH_SOURCE[0]} --setup${NC}"
+    echo -e "${GREEN}Log saved to: ${LOG}${NC}"
+    pause_for_review
+}
+
+# ===============================================================
 # OPTION 98: Create Live Recovery Key (USB)
 # ===============================================================
 do_create_recovery_key() {
@@ -3457,6 +3647,7 @@ while true; do
         51) do_export_configs || continue ;;      # was 16
         52) do_perf_tune_wrapper || continue ;;   # was 23
         54) do_quarantine_clean ;;
+        55) do_uninstall_suite || continue ;;
         98) do_create_recovery_key ;;
         99) do_exit ;;
         "")

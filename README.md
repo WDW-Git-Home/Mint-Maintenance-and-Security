@@ -118,6 +118,7 @@
 | 51     | Export Configuration Backup (tarball)     |
 | 52     | Performance Gear Shift (`perf-tune.sh`)   |
 | 54     | Quarantine & Clean ClamAV Findings        |
+| 55     | Uninstall Suite (remove packages & configs) |
 
 ### RECOVERY
 
