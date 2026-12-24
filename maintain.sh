@@ -1516,6 +1516,10 @@ do_rkhunter_scan() {
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
 
+    # rkhunter chmods its own --logfile to 600 root:root; hand it back so the
+    # user can read the summary (Files checked / Suspect files / End date).
+    sudo chown "${USER}:${USER}" "$RKH_LOG" 2>/dev/null || true
+
     echo -e "${GREEN}rkhunter scan complete.${NC}"
     echo -e "${GREEN}Summary log:     ${LOG}${NC}"
     echo -e "${GREEN}Full rkhunter log: ${RKH_LOG}${NC}"
@@ -1553,6 +1557,10 @@ do_rkhunter_update_scan() {
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
+
+    # rkhunter chmods its own --logfile to 600 root:root; hand it back so the
+    # user can read the summary (Files checked / Suspect files / End date).
+    sudo chown "${USER}:${USER}" "$RKH_LOG" 2>/dev/null || true
 
     echo -e "${GREEN}rkhunter update + scan complete.${NC}"
     echo -e "${GREEN}Summary log:     ${LOG}${NC}"
@@ -2064,6 +2072,8 @@ do_all_maintenance() {
 
     echo -e "\n${YELLOW}Logging all operations to: ${LOG}${NC}\n"
 
+    local RKH_LOG="${LOG_DIR}/rkhunter-maint-$(timestamp).log"
+
     {
         echo "=== All Maintenance Run ==="
         echo "Started: $(date)"
@@ -2076,10 +2086,14 @@ do_all_maintenance() {
         sudo freshclam 2>&1 | grep -v "NotifyClamd" || true
         sudo clamscan -r --max-filesize=2000M --max-scansize=2000M --max-files=20000 --scan-archive=yes --block-encrypted=no -i --log="${LOG_DIR}/clamav-maint-$(timestamp).log" --exclude-dir="^/sys" --exclude-dir="^/proc" --exclude-dir="^/dev" --exclude-dir="^/run" --exclude-dir="^/mnt" --exclude-dir="^/media" --exclude-dir="^/lost+found" / || true
         sudo rkhunter --update || true
-        sudo rkhunter --checkall --sk --logfile "${LOG_DIR}/rkhunter-maint-$(timestamp).log" --report-warnings-only --pkgmgr dpkg || true
+        sudo rkhunter --checkall --sk --logfile "$RKH_LOG" --report-warnings-only --pkgmgr dpkg || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
+
+    # rkhunter chmods its own --logfile to 600 root:root; hand it back so the
+    # user can read the summary (Files checked / Suspect files / End date).
+    sudo chown "${USER}:${USER}" "$RKH_LOG" 2>/dev/null || true
 
     echo -e "${GREEN}All maintenance complete.${NC}"
     pause_for_review
