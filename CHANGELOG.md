@@ -47,6 +47,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Option 43 no longer dies on fail2ban-client's root-only version check
 - grep -c || echo 0 double-zero arithmetic crash in the AIDE report
 - Console "menu layout" in README.md is now generated from the real menu
+- rkhunter local overrides now land in /etc/rkhunter.conf.local (read
+  automatically) instead of an rkhunter.conf.d/ directory plus an INCLUDE=
+  line that rkhunter 1.4.6 does not understand
+- Dropped invalid rkhunter options (ACCOUNT_WHITELIST, GROUP_WHITELIST,
+  MAIL-TO) and set MIRRORS_MODE=0 / UPDATE_MIRRORS=1 so --update no
+  longer fails with "no required mirrors in mirrors.dat"
+- rkhunter scans write full detail to a separate *-full-*.log instead of
+  sharing (and truncating) the same path tee is writing the summary to
+  (22a/22b)
 
 ### Security
 - AIDE database excluded /home churn: 271 MB -> 1.2 MB, init 60+ min -> 2 s

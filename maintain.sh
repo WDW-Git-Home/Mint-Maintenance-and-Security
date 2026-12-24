@@ -251,12 +251,12 @@ do_initial_setup() {
         echo -e "\n-> All packages installed\n"
 
         echo "--- Configuring rkhunter ---"
-        RKHUNTER_CONF="/etc/rkhunter.conf"
-        RKHUNTER_LOCAL="/etc/rkhunter.conf.d/local.conf"
-        sudo mkdir -p /etc/rkhunter.conf.d
+        RKHUNTER_LOCAL="/etc/rkhunter.conf.local"
         sudo tee "$RKHUNTER_LOCAL" > /dev/null << 'RKCONF'
 # ============================================================
 # rkhunter local overrides — created by maintenance script v8.0
+# rkhunter reads /etc/rkhunter.conf.local automatically.
+# (There is no INCLUDE directive in rkhunter 1.4.6.)
 # ============================================================
 
 # Whitelisted applications (false positive reduction)
@@ -270,25 +270,19 @@ APP_WHITELIST="/usr/bin/nemo-desktop"
 ALLOWHIDDENFILE=/etc/.resolv.conf.systemd-resolved.bak
 ALLOWHIDDENFILE=/etc/.updated
 
-# Whitelisted accounts/groups
-ACCOUNT_WHITELIST=postfix
-GROUP_WHITELIST=postfix
-GROUP_WHITELIST=postdrop
-
 # Disable tests that cause excessive false positives on desktop
 DISABLE_TESTS=avail_modules
 
 # No mail notifications (desktop system)
-MAIL-TO=""
-RKCONF
+MAIL-ON-WARNING=""
 
-        if ! grep -q "rkhunter.conf.d" "$RKHUNTER_CONF" 2>/dev/null; then
-            echo "" | sudo tee -a "$RKHUNTER_CONF" > /dev/null
-            echo "# Include local overrides (added by maintenance script)" \
-                | sudo tee -a "$RKHUNTER_CONF" > /dev/null
-            echo "INCLUDE=/etc/rkhunter.conf.d/local.conf" \
-                | sudo tee -a "$RKHUNTER_CONF" > /dev/null
-        fi
+# The Debian package ships MIRRORS_MODE=1 ("only local mirrors") and
+# UPDATE_MIRRORS=0, but its mirrors.dat has only mirror= entries and no
+# local= ones — so `rkhunter --update` reports "Update failed" for every
+# data file. Override both so updates actually work.
+MIRRORS_MODE=0
+UPDATE_MIRRORS=1
+RKCONF
 
         echo -e "\n-> rkhunter configured: $RKHUNTER_LOCAL\n"
 
@@ -492,7 +486,7 @@ BACKUP & RESTORE:
   To restore: tar xzf *.tar.gz && sudo ./restore-configs.sh
 
 CONFIGURATION FILES:
-  /etc/rkhunter.conf.d/local.conf        - rkhunter whitelists
+  /etc/rkhunter.conf.local               - rkhunter whitelists
   /etc/fail2ban/jail.local               - SSH brute-force protection
   /etc/aide/aide.conf                    - File integrity monitoring
   /etc/sysctl.d/99-desktop-hardening.conf - Kernel hardening (basic)
@@ -1496,10 +1490,12 @@ do_rootkit_submenu() {
 
 do_rkhunter_scan() {
     local LOG="${LOG_DIR}/rkhunter-scan-$(timestamp).log"
+    local RKH_LOG="${LOG_DIR}/rkhunter-scan-full-$(timestamp).log"
 
     echo -e "\n${YELLOW}--- Starting Rootkit Hunter (Scan Only) ---${NC}"
     echo -e "${YELLOW}Does NOT reset file property baseline.${NC}"
-    echo -e "${YELLOW}Logging to: ${LOG}${NC}\n"
+    echo -e "${YELLOW}Logging to: ${LOG}${NC}"
+    echo -e "${YELLOW}The scan runs ~2-3 min. --report-warnings-only means a clean run\nprints nothing here until it finishes — let it run.${NC}\n"
 
     if ! command -v rkhunter &>/dev/null; then
         echo -e "${YELLOW}rkhunter is not installed. Installing now...${NC}"
@@ -1511,24 +1507,32 @@ do_rkhunter_scan() {
         echo "Started: $(date)"
         echo
         sudo rkhunter --update || true
-        sudo rkhunter --checkall --sk --logfile "$LOG" --report-warnings-only --pkgmgr dpkg || true
+        # rkhunter writes its full detail to RKH_LOG; the warnings-only
+        # summary goes to stdout, which tee captures in LOG.  Giving both
+        # the same path made them fight over the file and truncate each
+        # other's output.
+        sudo rkhunter --checkall --sk --logfile "$RKH_LOG" --report-warnings-only --pkgmgr dpkg || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
 
     echo -e "${GREEN}rkhunter scan complete.${NC}"
-    echo -e "${GREEN}Log saved to: ${LOG}${NC}"
+    echo -e "${GREEN}Summary log:     ${LOG}${NC}"
+    echo -e "${GREEN}Full rkhunter log: ${RKH_LOG}${NC}"
 
 }
 
 do_rkhunter_update_scan() {
     local LOG="${LOG_DIR}/rkhunter-update-scan-$(timestamp).log"
+    local RKH_LOG="${LOG_DIR}/rkhunter-update-scan-full-$(timestamp).log"
 
     echo -e "\n${YELLOW}--- Starting Rootkit Hunter (Update Baseline + Scan) ---${NC}"
     echo -e "${RED}WARNING: Resets rkhunter's file baseline.${NC}"
     echo -n "Are you sure your system is clean? Continue? [y/N]: "
     read confirm || exit 0
     [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Cancelled."; return; }
+
+    echo -e "${YELLOW}The scan runs ~2-3 min. --report-warnings-only means a clean run\nprints nothing here until it finishes — let it run.${NC}"
 
     if ! command -v rkhunter &>/dev/null; then
         echo -e "${YELLOW}rkhunter is not installed. Installing now...${NC}"
@@ -1541,13 +1545,18 @@ do_rkhunter_update_scan() {
         echo
         sudo rkhunter --update || true
         sudo rkhunter --propupd || true
-        sudo rkhunter --checkall --sk --logfile "$LOG" --report-warnings-only --pkgmgr dpkg || true
+        # rkhunter writes its full detail to RKH_LOG; the warnings-only
+        # summary goes to stdout, which tee captures in LOG.  Giving both
+        # the same path made them fight over the file and truncate each
+        # other's output.
+        sudo rkhunter --checkall --sk --logfile "$RKH_LOG" --report-warnings-only --pkgmgr dpkg || true
         echo
         echo "Completed: $(date)"
     } 2>&1 | tee "$LOG"
 
     echo -e "${GREEN}rkhunter update + scan complete.${NC}"
-    echo -e "${GREEN}Log saved to: ${LOG}${NC}"
+    echo -e "${GREEN}Summary log:     ${LOG}${NC}"
+    echo -e "${GREEN}Full rkhunter log: ${RKH_LOG}${NC}"
 
 }
 
@@ -2116,7 +2125,7 @@ do_export_configs() {
         declare -a FILES=(
             "/etc/sysctl.d/99-desktop-hardening.conf|Sysctl hardening rules (basic)"
             "/etc/sysctl.d/99-lumo-hardening.conf|Sysctl hardening rules (advanced)"
-            "/etc/rkhunter.conf.d/local.conf|rkhunter whitelists"
+            "/etc/rkhunter.conf.local|rkhunter whitelists"
             "/etc/fail2ban/jail.local|Fail2Ban SSH jail"
             "/etc/tmpreaper.conf|Tmpreaper config"
             "/etc/aide/aide.conf|AIDE configuration"

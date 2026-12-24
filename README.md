@@ -137,7 +137,7 @@
 
 | Path                                              | Purpose                                    |
 |---------------------------------------------------|--------------------------------------------|
-| `/etc/rkhunter.conf.d/local.conf`                  | rkhunter whitelists (false positive reduction) |
+| `/etc/rkhunter.conf.local`                        | rkhunter whitelists (false positive reduction) |
 | `/etc/fail2ban/jail.local`                        | SSH brute-force protection                  |
 | `/etc/aide/aide.conf`                              | File integrity monitoring rules             |
 | `/var/lib/aide/aide.db`                            | AIDE baseline database                      |

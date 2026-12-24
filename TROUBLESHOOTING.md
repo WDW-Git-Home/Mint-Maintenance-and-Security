@@ -136,7 +136,7 @@ Fix:
 sudo ./maintain.sh → Option 7b (Rootkit Hunter — Update Baseline + Scan)
 
 # Or manually whitelist specific file:
-echo 'APP_WHITELIST="/usr/bin/newbinary"' >> /etc/rkhunter.conf.d/local.conf
+echo 'APP_WHITELIST="/usr/bin/newbinary"' >> /etc/rkhunter.conf.local
 10. sysctl Settings Not Persisting Across Reboots
 
 Symptom: Hardening applied, but sysctl values reset after reboot.
